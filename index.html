@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1e293b" />
-  <title>ふたりのスケジュール</title>
+  <title>ふたりスケジュール</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -17,6 +17,7 @@
       --wife: #ec4899;
       --pair: #10b981;
       --work: #8b5cf6;
+      --kashima: #c8102e;
       --holiday: #ef4444;
       --sat: #3b82f6;
       --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -31,7 +32,6 @@
       padding-bottom: calc(84px + var(--safe-bottom));
     }
 
-    /* ヘッダー */
     header {
       position: sticky;
       top: 0;
@@ -62,33 +62,6 @@
     }
     .btn-icon:active { transform: scale(0.97); }
 
-    /* 天気ストリップ */
-    .weather-strip {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding: 10px 16px;
-      background: #eff6ff;
-      border-bottom: 1px solid #dbeafe;
-      scrollbar-width: none;
-    }
-    .weather-strip::-webkit-scrollbar { display: none; }
-    .weather-chip {
-      flex: 0 0 auto;
-      background: #ffffff;
-      border: 1px solid #bfdbfe;
-      border-radius: 10px;
-      padding: 6px 10px;
-      font-size: 0.75rem;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .weather-temp { font-weight: 700; }
-    .temp-max { color: #dc2626; }
-    .temp-min { color: #2563eb; }
-
-    /* 月ナビゲーション */
     .month-bar {
       display: flex;
       align-items: center;
@@ -97,7 +70,6 @@
     }
     .month-label { font-size: 1.15rem; font-weight: 700; }
 
-    /* 凡例 */
     .legend {
       display: flex;
       gap: 10px;
@@ -109,10 +81,7 @@
     .legend-item { display: flex; align-items: center; gap: 4px; }
     .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 
-    /* カレンダーグリッド */
-    .calendar-wrap {
-      padding: 0 10px;
-    }
+    .calendar-wrap { padding: 0 10px; }
     .weekdays, .days-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
@@ -129,7 +98,7 @@
     .weekday.sat { color: var(--sat); }
 
     .day-cell {
-      min-height: 68px;
+      min-height: 76px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -140,8 +109,16 @@
       gap: 2px;
       overflow: hidden;
     }
-    .day-cell.other-month { opacity: 0.38; background: #f1f5f9; }
+    .day-cell.other-month { opacity: 0.42; background: #f1f5f9; }
     .day-cell.selected { border: 2px solid var(--primary); background: #eff6ff; }
+
+    .day-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2px;
+      min-height: 20px;
+    }
     .day-cell.today .day-num {
       background: var(--primary);
       color: #fff;
@@ -152,12 +129,27 @@
       align-items: center;
       justify-content: center;
     }
-    .day-num { font-size: 0.78rem; font-weight: 700; line-height: 20px; }
+    .day-num { font-size: 0.78rem; font-weight: 700; line-height: 20px; flex-shrink: 0; }
     .day-num.sun, .day-num.holiday { color: var(--holiday); }
     .day-num.sat { color: var(--sat); }
+
+    .day-weather {
+      display: flex;
+      align-items: center;
+      gap: 1px;
+      font-size: 0.56rem;
+      line-height: 1;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .day-weather .w-icon { font-size: 0.72rem; }
+    .day-weather .w-hi { color: #dc2626; font-weight: 700; }
+
     .holiday-name {
       font-size: 0.58rem;
       color: var(--holiday);
+      font-weight: 600;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -178,8 +170,8 @@
     .who-wife { background: var(--wife); }
     .who-pair { background: var(--pair); }
     .who-work { background: var(--work); }
+    .who-kashima { background: var(--kashima); }
 
-    /* 選択日の予定リスト */
     .selected-section {
       margin: 14px 12px 0;
       background: var(--surface);
@@ -196,6 +188,18 @@
       border-bottom: 1px solid var(--border);
     }
     .selected-date-title { font-weight: 700; font-size: 0.95rem; }
+
+    .holiday-banner {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #dc2626;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
     .event-card {
       border-left: 4px solid var(--pair);
       background: #f8fafc;
@@ -208,6 +212,7 @@
     .event-card[data-who="wife"] { border-left-color: var(--wife); }
     .event-card[data-who="pair"] { border-left-color: var(--pair); }
     .event-card[data-who="work"] { border-left-color: var(--work); }
+    .event-card[data-who="kashima"] { border-left-color: var(--kashima); }
 
     .event-top {
       display: flex;
@@ -216,6 +221,7 @@
       font-size: 0.75rem;
       color: var(--muted);
       margin-bottom: 3px;
+      flex-wrap: wrap;
     }
     .badge {
       color: #fff;
@@ -228,12 +234,12 @@
     .badge.who-wife { background: var(--wife); }
     .badge.who-pair { background: var(--pair); }
     .badge.who-work { background: var(--work); }
+    .badge.who-kashima { background: var(--kashima); }
 
     .event-title { font-weight: 700; font-size: 0.95rem; }
     .event-memo { font-size: 0.8rem; color: var(--muted); margin-top: 4px; white-space: pre-wrap; }
     .empty-msg { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 14px 0; }
 
-    /* FAB（追加ボタン） */
     .fab {
       position: fixed;
       right: 18px;
@@ -251,7 +257,6 @@
     }
     .fab:active { transform: scale(0.94); }
 
-    /* モーダル */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -311,7 +316,6 @@
     .btn-secondary { background: #e2e8f0; color: var(--text); }
     .btn-danger { background: #fee2e2; color: #dc2626; flex: 0 0 auto; padding: 11px 14px; }
 
-    /* パスコードロック画面 */
     .lock-screen {
       position: fixed;
       inset: 0;
@@ -351,7 +355,6 @@
 </head>
 <body>
 
-  <!-- パスコード画面 -->
   <div id="lockScreen" class="lock-screen">
     <div class="lock-box">
       <div style="font-size:2rem;">🔐</div>
@@ -370,25 +373,20 @@
     <button class="btn-icon" onclick="loadAllData(true)">🔄 更新</button>
   </header>
 
-  <!-- 天気バー -->
-  <div id="weatherStrip" class="weather-strip"></div>
-
-  <!-- 月切り替え -->
   <div class="month-bar">
     <button class="btn-icon" onclick="changeMonth(-1)">◀ 前月</button>
     <div id="monthLabel" class="month-label"></div>
     <button class="btn-icon" onclick="changeMonth(1)">次月 ▶</button>
   </div>
 
-  <!-- 担当色分け凡例 -->
   <div class="legend">
     <span class="legend-item"><i class="dot" style="background:var(--me)"></i>自分</span>
     <span class="legend-item"><i class="dot" style="background:var(--wife)"></i>妻</span>
     <span class="legend-item"><i class="dot" style="background:var(--pair)"></i>二人</span>
     <span class="legend-item"><i class="dot" style="background:var(--work)"></i>仕事</span>
+    <span class="legend-item"><i class="dot" style="background:var(--kashima)"></i>鹿島</span>
   </div>
 
-  <!-- カレンダー -->
   <div class="calendar-wrap">
     <div class="weekdays">
       <div class="weekday sun">日</div>
@@ -402,7 +400,6 @@
     <div id="daysGrid" class="days-grid"></div>
   </div>
 
-  <!-- 選択日の予定一覧 -->
   <div class="selected-section">
     <div class="selected-header">
       <span id="selectedDateTitle" class="selected-date-title"></span>
@@ -413,7 +410,6 @@
 
   <button class="fab" onclick="openEventModal()">＋</button>
 
-  <!-- 予定追加/編集モーダル -->
   <div id="eventModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event)">
     <div class="modal">
       <div id="modalTitle" class="modal-title">予定を追加</div>
@@ -440,6 +436,7 @@
             <option value="me">自分</option>
             <option value="wife">妻</option>
             <option value="work">仕事</option>
+            <option value="kashima">鹿島</option>
           </select>
         </div>
       </div>
@@ -466,18 +463,24 @@
   </div>
 
   <script>
-    // ★ここにGASのウェブアプリURLを設定してください
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbwPLzQ4Wiv1dHVGyzdE2kEbe2QJaI9o8raNbaJRDQKzdPtiH-MyhW8ewk4FgDwlkg7v/exec';
 
-    const WHO_LABELS = { me: '自分', wife: '妻', pair: '二人', work: '仕事' };
+    const WHO_LABELS = {
+      me: '自分',
+      wife: '妻',
+      pair: '二人',
+      work: '仕事',
+      kashima: '鹿島'
+    };
 
     let state = {
       passcode: sessionStorage.getItem('couple_cal_pass') || '',
       currentYear: new Date().getFullYear(),
-      currentMonth: new Date().getMonth(), // 0-11
+      currentMonth: new Date().getMonth(),
       selectedDate: toYMD(new Date()),
       events: [],
-      holidays: {} // { '2026-01-01': '元日' }
+      holidays: {},
+      weatherByDate: {} // { '2026-12-03': { icon: '⛅', max: 17, min: 7 } }
     };
 
     function toYMD(date) {
@@ -524,9 +527,7 @@
       try {
         const res = await fetch(`${GAS_URL}?passcode=${encodeURIComponent(state.passcode)}`);
         const data = await res.json();
-        if (data.status === 'unauthorized') {
-          return false;
-        }
+        if (data.status === 'unauthorized') return false;
         if (data.status === 'ok') {
           state.events = data.events || [];
           renderCalendar();
@@ -573,22 +574,16 @@
         const data = await res.json();
         if (!data.daily) return;
 
-        const strip = document.getElementById('weatherStrip');
-        strip.innerHTML = '';
-        data.daily.time.slice(0, 7).forEach((dateStr, idx) => {
-          const mmdd = dateStr.slice(5).replace('-', '/');
-          const icon = weatherCodeToEmoji(data.daily.weathercode[idx]);
-          const maxT = Math.round(data.daily.temperature_2m_max[idx]);
-          const minT = Math.round(data.daily.temperature_2m_min[idx]);
-          const chip = document.createElement('div');
-          chip.className = 'weather-chip';
-          chip.innerHTML = `
-            <span>${mmdd}</span>
-            <span style="font-size:1rem;">${icon}</span>
-            <span class="weather-temp"><span class="temp-max">${maxT}°</span>/<span class="temp-min">${minT}°</span></span>
-          `;
-          strip.appendChild(chip);
+        const map = {};
+        data.daily.time.forEach((dateStr, idx) => {
+          map[dateStr] = {
+            icon: weatherCodeToEmoji(data.daily.weathercode[idx]),
+            max: Math.round(data.daily.temperature_2m_max[idx]),
+            min: Math.round(data.daily.temperature_2m_min[idx])
+          };
         });
+        state.weatherByDate = map;
+        renderCalendar();
       } catch (e) {
         console.warn('天気API取得失敗', e);
       }
@@ -631,25 +626,17 @@
       const grid = document.getElementById('daysGrid');
       grid.innerHTML = '';
 
-      // 前月分
       for (let i = startWeekday - 1; i >= 0; i--) {
         const d = prevLastDay - i;
-        const prevMonthDate = new Date(year, month - 1, d);
-        grid.appendChild(createDayCell(prevMonthDate, true, todayStr));
+        grid.appendChild(createDayCell(new Date(year, month - 1, d), true, todayStr));
       }
-
-      // 当月分
       for (let d = 1; d <= totalDays; d++) {
-        const dateObj = new Date(year, month, d);
-        grid.appendChild(createDayCell(dateObj, false, todayStr));
+        grid.appendChild(createDayCell(new Date(year, month, d), false, todayStr));
       }
-
-      // 次月分（行揃え）
       const remainder = grid.children.length % 7;
       if (remainder > 0) {
         for (let d = 1; d <= 7 - remainder; d++) {
-          const nextMonthDate = new Date(year, month + 1, d);
-          grid.appendChild(createDayCell(nextMonthDate, true, todayStr));
+          grid.appendChild(createDayCell(new Date(year, month + 1, d), true, todayStr));
         }
       }
     }
@@ -659,6 +646,7 @@
       const dow = dateObj.getDay();
       const holidayName = state.holidays[ymd] || '';
       const dayEvents = getEventsForDate(ymd);
+      const w = state.weatherByDate[ymd];
 
       const cell = document.createElement('div');
       cell.className = 'day-cell';
@@ -670,13 +658,24 @@
       if (holidayName || dow === 0) numClass.push('holiday');
       else if (dow === 6) numClass.push('sat');
 
-      let html = `<div class="${numClass.join(' ')}">${dateObj.getDate()}</div>`;
+      const weatherHtml = w
+        ? `<div class="day-weather" title="最高${w.max}° / 最低${w.min}°"><span class="w-icon">${w.icon}</span><span class="w-hi">${w.max}°</span></div>`
+        : '';
+
+      let html = `
+        <div class="day-top">
+          <span class="${numClass.join(' ')}">${dateObj.getDate()}</span>
+          ${weatherHtml}
+        </div>
+      `;
+
       if (holidayName) {
         html += `<div class="holiday-name">${escapeHtml(holidayName)}</div>`;
       }
 
       dayEvents.slice(0, 3).forEach(ev => {
-        html += `<div class="mini-event who-${ev.who || 'pair'}">${ev.time ? ev.time + ' ' : ''}${escapeHtml(ev.title)}</div>`;
+        const who = WHO_LABELS[ev.who] ? ev.who : 'pair';
+        html += `<div class="mini-event who-${who}">${ev.time ? ev.time + ' ' : ''}${escapeHtml(ev.title)}</div>`;
       });
       if (dayEvents.length > 3) {
         html += `<div style="font-size:0.58rem;color:var(--muted);">+${dayEvents.length - 3}件</div>`;
@@ -703,27 +702,34 @@
       const holidayName = state.holidays[ymd];
 
       document.getElementById('selectedDateTitle').textContent =
-        `${m}月${d}日（${wNames[dt.getDay()]}）${holidayName ? '・' + holidayName : ''}`;
+        `${m}月${d}日（${wNames[dt.getDay()]}）`;
 
       const listEl = document.getElementById('dayEventsList');
       const dayEvents = getEventsForDate(ymd);
 
+      let html = '';
+      if (holidayName) {
+        html += `<div class="holiday-banner">🎌 祝日：${escapeHtml(holidayName)}</div>`;
+      }
+
       if (dayEvents.length === 0) {
-        listEl.innerHTML = `<div class="empty-msg">この日の予定はありません</div>`;
+        html += `<div class="empty-msg">この日の予定はありません</div>`;
+        listEl.innerHTML = html;
         return;
       }
 
-      listEl.innerHTML = '';
+      listEl.innerHTML = html;
       dayEvents.forEach(ev => {
+        const who = WHO_LABELS[ev.who] ? ev.who : 'pair';
         const card = document.createElement('div');
         card.className = 'event-card';
-        card.dataset.who = ev.who || 'pair';
+        card.dataset.who = who;
         const whoText = WHO_LABELS[ev.who] || ev.who;
         const sourceBadge = ev.source === 'gcal' ? 'Googleカレンダー連携' : 'アプリ登録';
 
         card.innerHTML = `
           <div class="event-top">
-            <span class="badge who-${ev.who || 'pair'}">${whoText}</span>
+            <span class="badge who-${who}">${whoText}</span>
             <span>${ev.time ? ev.time : '終日'}</span>
             <span>・${sourceBadge}</span>
             ${ev.isCountdown ? '<span>・🎉カウントダウン</span>' : ''}
@@ -749,7 +755,7 @@
         document.getElementById('evtDate').value = ev.date;
         document.getElementById('evtEndDate').value = ev.endDate || ev.date;
         document.getElementById('evtTime').value = ev.time || '';
-        document.getElementById('evtWho').value = ev.who || 'pair';
+        document.getElementById('evtWho').value = WHO_LABELS[ev.who] ? ev.who : 'pair';
         document.getElementById('evtTitle').value = ev.title || '';
         document.getElementById('evtMemo').value = ev.memo || '';
         document.getElementById('evtCountdown').checked = !!ev.isCountdown;
@@ -800,7 +806,6 @@
       showToast('保存中...');
 
       try {
-        // GASのdoPostはCORS回避のため text/plain で送信するのが安定します
         await fetch(GAS_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
