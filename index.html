@@ -784,13 +784,23 @@
               <option value="土浦市">土浦市</option>
             </select>
           </div>
-          <div class="note-add-row">
+          <div class="ai-row">
             <select id="aiScene">
               <option value="ランチ">ランチ</option>
               <option value="ディナー">ディナー</option>
               <option value="フリー（お出かけ・カフェなど）">フリー</option>
             </select>
-            <button type="button" class="btn btn-primary" onclick="runAiPick()">AIに聞く</button>
+            <select id="aiGenre">
+              <option value="おまかせ">ジャンル：おまかせ</option>
+              <option value="和食・そば・定食">和食・そば・定食</option>
+              <option value="洋食・イタリアン">洋食・イタリアン</option>
+              <option value="カフェ・スイーツ">カフェ・スイーツ</option>
+              <option value="焼肉・中華・居酒屋">焼肉・中華・居酒屋</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:4px;">
+            <button type="button" class="btn btn-primary" onclick="runAiPick(false)">AIに聞く</button>
+            <button type="button" id="btnRefreshAi" class="btn btn-secondary" style="display:none;" onclick="runAiPick(true)">🔄 別の候補を出す</button>
           </div>
           <div id="aiResults"></div>
         </div>
@@ -1583,17 +1593,23 @@
     }
 
     /* --- AIピックアップ＆ウィッシュリスト＆行った場所 --- */
-    async function runAiPick() {
+    async function runAiPick(isRefresh = false) {
       const prefecture = document.getElementById('aiPref').value.trim();
       const city = document.getElementById('aiCity').value.trim();
       const scene = document.getElementById('aiScene').value;
+      const genre = document.getElementById('aiGenre').value;
+
       if (!prefecture && !city) {
         showToast('都道府県または市区町村を選択してください');
         return;
       }
 
+      const excludeTitles = isRefresh
+        ? (state.aiSuggestions || []).map(s => s.title).filter(Boolean)
+        : [];
+
       const resBox = document.getElementById('aiResults');
-      resBox.innerHTML = `<div class="empty-msg">AIが候補を考えています...</div>`;
+      resBox.innerHTML = `<div class="empty-msg">${isRefresh ? '別の候補を探しています...' : 'AIが候補を考えています...'}</div>`;
 
       try {
         const res = await fetch(GAS_URL, {
@@ -1604,7 +1620,10 @@
             passcode: state.passcode,
             prefecture,
             city,
-            scene
+            scene,
+            genre,
+            isRefresh,
+            excludeTitles
           })
         });
         const data = await res.json();
@@ -1613,6 +1632,8 @@
           return;
         }
         state.aiSuggestions = data.suggestions || [];
+        document.getElementById('btnRefreshAi').style.display =
+          state.aiSuggestions.length > 0 ? 'inline-block' : 'none';
         renderAiSuggestions(scene, prefecture, city);
       } catch (e) {
         console.error(e);
