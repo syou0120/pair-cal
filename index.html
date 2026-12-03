@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e293b" />
+  <title>ふたりスケジュール</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --me: #2563eb;
+      --wife: #ec4899;
+      --pair: #10b981;
+      --work: #8b5cf6;
+      --holiday: #ef4444;
+      --sat: #3b82f6;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: calc(84px + var(--safe-bottom));
+    }
+
+    /* ヘッダー */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .header-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-icon {
+      background: #f1f5f9;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .btn-icon:active { transform: scale(0.97); }
+
+    /* 天気ストリップ */
+    .weather-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 10px 16px;
+      background: #eff6ff;
+      border-bottom: 1px solid #dbeafe;
+      scrollbar-width: none;
+    }
+    .weather-strip::-webkit-scrollbar { display: none; }
+    .weather-chip {
+      flex: 0 0 auto;
+      background: #ffffff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .weather-temp { font-weight: 700; }
+    .temp-max { color: #dc2626; }
+    .temp-min { color: #2563eb; }
+
+    /* 月ナビゲーション */
+    .month-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px 6px;
+    }
+    .month-label { font-size: 1.15rem; font-weight: 700; }
+
+    /* 凡例 */
+    .legend {
+      display: flex;
+      gap: 10px;
+      padding: 0 16px 10px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .legend-item { display: flex; align-items: center; gap: 4px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    /* カレンダーグリッド */
+    .calendar-wrap {
+      padding: 0 10px;
+    }
+    .weekdays, .days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+    }
+    .weekday {
+      text-align: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 6px 0;
+      color: var(--muted);
+    }
+    .weekday.sun { color: var(--holiday); }
+    .weekday.sat { color: var(--sat); }
+
+    .day-cell {
+      min-height: 68px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      overflow: hidden;
+    }
+    .day-cell.other-month { opacity: 0.38; background: #f1f5f9; }
+    .day-cell.selected { border: 2px solid var(--primary); background: #eff6ff; }
+    .day-cell.today .day-num {
+      background: var(--primary);
+      color: #fff;
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .day-num { font-size: 0.78rem; font-weight: 700; line-height: 20px; }
+    .day-num.sun, .day-num.holiday { color: var(--holiday); }
+    .day-num.sat { color: var(--sat); }
+    .holiday-name {
+      font-size: 0.58rem;
+      color: var(--holiday);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.1;
+    }
+
+    .mini-event {
+      font-size: 0.62rem;
+      color: #fff;
+      border-radius: 4px;
+      padding: 1px 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
+    }
+    .who-me { background: var(--me); }
+    .who-wife { background: var(--wife); }
+    .who-pair { background: var(--pair); }
+    .who-work { background: var(--work); }
+
+    /* 選択日の予定リスト */
+    .selected-section {
+      margin: 14px 12px 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .selected-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .selected-date-title { font-weight: 700; font-size: 0.95rem; }
+    .event-card {
+      border-left: 4px solid var(--pair);
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .event-card[data-who="me"] { border-left-color: var(--me); }
+    .event-card[data-who="wife"] { border-left-color: var(--wife); }
+    .event-card[data-who="pair"] { border-left-color: var(--pair); }
+    .event-card[data-who="work"] { border-left-color: var(--work); }
+
+    .event-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .badge {
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+    .badge.who-me { background: var(--me); }
+    .badge.who-wife { background: var(--wife); }
+    .badge.who-pair { background: var(--pair); }
+    .badge.who-work { background: var(--work); }
+
+    .event-title { font-weight: 700; font-size: 0.95rem; }
+    .event-memo { font-size: 0.8rem; color: var(--muted); margin-top: 4px; white-space: pre-wrap; }
+    .empty-msg { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 14px 0; }
+
+    /* FAB（追加ボタン） */
+    .fab {
+      position: fixed;
+      right: 18px;
+      bottom: calc(20px + var(--safe-bottom));
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-size: 1.6rem;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
+      cursor: pointer;
+      z-index: 25;
+    }
+    .fab:active { transform: scale(0.94); }
+
+    /* モーダル */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 540px;
+      background: var(--surface);
+      border-radius: 18px 18px 0 0;
+      padding: 18px 18px calc(24px + var(--safe-bottom));
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-title { font-size: 1.05rem; font-weight: 700; margin-bottom: 14px; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 4px; color: var(--muted); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      background: #fff;
+    }
+    .checkbox-label {
+      display: flex !important;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem !important;
+      color: var(--text) !important;
+      cursor: pointer;
+    }
+    .checkbox-label input { width: auto; }
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .btn {
+      flex: 1;
+      padding: 11px;
+      border-radius: 10px;
+      border: none;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-danger { background: #fee2e2; color: #dc2626; flex: 0 0 auto; padding: 11px 14px; }
+
+    /* パスコードロック画面 */
+    .lock-screen {
+      position: fixed;
+      inset: 0;
+      background: #0f172a;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 100;
+    }
+    .lock-screen.hidden { display: none; }
+    .lock-box { width: 100%; max-width: 300px; text-align: center; }
+    .lock-box input {
+      text-align: center;
+      font-size: 1.4rem;
+      letter-spacing: 0.4em;
+      margin: 14px 0;
+      color: #0f172a;
+    }
+    .toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      z-index: 80;
+      display: none;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+
+  <!-- パスコード画面 -->
+  <div id="lockScreen" class="lock-screen">
+    <div class="lock-box">
+      <div style="font-size:2rem;">🔐</div>
+      <h2 style="margin:8px 0 4px;">ふたりスケジュール</h2>
+      <p style="font-size:0.82rem;color:#94a3b8;margin:0;">パスコードを入力してください</p>
+      <input type="password" id="passcodeInput" inputmode="numeric" maxlength="10" placeholder="••••" />
+      <button class="btn btn-primary" style="width:100%;" onclick="unlockApp()">ロック解除</button>
+      <p id="lockError" style="color:#f87171;font-size:0.8rem;margin-top:8px;"></p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <header>
+    <div class="header-title">📅 ふたりスケジュール</div>
+    <button class="btn-icon" onclick="loadAllData(true)">🔄 更新</button>
+  </header>
+
+  <!-- 天気バー -->
+  <div id="weatherStrip" class="weather-strip"></div>
+
+  <!-- 月切り替え -->
+  <div class="month-bar">
+    <button class="btn-icon" onclick="changeMonth(-1)">◀ 前月</button>
+    <div id="monthLabel" class="month-label"></div>
+    <button class="btn-icon" onclick="changeMonth(1)">次月 ▶</button>
+  </div>
+
+  <!-- 担当色分け凡例 -->
+  <div class="legend">
+    <span class="legend-item"><i class="dot" style="background:var(--me)"></i>自分</span>
+    <span class="legend-item"><i class="dot" style="background:var(--wife)"></i>妻</span>
+    <span class="legend-item"><i class="dot" style="background:var(--pair)"></i>二人</span>
+    <span class="legend-item"><i class="dot" style="background:var(--work)"></i>仕事</span>
+  </div>
+
+  <!-- カレンダー -->
+  <div class="calendar-wrap">
+    <div class="weekdays">
+      <div class="weekday sun">日</div>
+      <div class="weekday">月</div>
+      <div class="weekday">火</div>
+      <div class="weekday">水</div>
+      <div class="weekday">木</div>
+      <div class="weekday">金</div>
+      <div class="weekday sat">土</div>
+    </div>
+    <div id="daysGrid" class="days-grid"></div>
+  </div>
+
+  <!-- 選択日の予定一覧 -->
+  <div class="selected-section">
+    <div class="selected-header">
+      <span id="selectedDateTitle" class="selected-date-title"></span>
+      <button class="btn-icon" onclick="openEventModal()">＋ この日に追加</button>
+    </div>
+    <div id="dayEventsList"></div>
+  </div>
+
+  <button class="fab" onclick="openEventModal()">＋</button>
+
+  <!-- 予定追加/編集モーダル -->
+  <div id="eventModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event)">
+    <div class="modal">
+      <div id="modalTitle" class="modal-title">予定を追加</div>
+      <input type="hidden" id="evtId" />
+      <div class="form-row">
+        <div class="form-group">
+          <label>開始日</label>
+          <input type="date" id="evtDate" required />
+        </div>
+        <div class="form-group">
+          <label>終了日</label>
+          <input type="date" id="evtEndDate" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>時間（任意）</label>
+          <input type="time" id="evtTime" />
+        </div>
+        <div class="form-group">
+          <label>担当・区分</label>
+          <select id="evtWho">
+            <option value="pair">二人</option>
+            <option value="me">自分</option>
+            <option value="wife">妻</option>
+            <option value="work">仕事</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>予定タイトル</label>
+        <input type="text" id="evtTitle" placeholder="例：お出かけ、記念日ランチ" required />
+      </div>
+      <div class="form-group">
+        <label>メモ・場所</label>
+        <textarea id="evtMemo" rows="2" placeholder="集合場所や持ち物メモなど"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="checkbox-label">
+          <input type="checkbox" id="evtCountdown" />
+          カウントダウンに表示する（旅行・お出かけ・記念日など）
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btnDeleteEvt" class="btn btn-danger" style="display:none;" onclick="deleteCurrentEvent()">削除</button>
+        <button type="button" class="btn btn-secondary" onclick="closeEventModal()">キャンセル</button>
+        <button type="button" class="btn btn-primary" onclick="saveEvent()">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ★ここにGASのウェブアプリURLを設定してください
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbwPLzQ4Wiv1dHVGyzdE2kEbe2QJaI9o8raNbaJRDQKzdPtiH-MyhW8ewk4FgDwlkg7v/exec';
+
+    const WHO_LABELS = { me: '自分', wife: '妻', pair: '二人', work: '仕事' };
+
+    let state = {
+      passcode: sessionStorage.getItem('couple_cal_pass') || '',
+      currentYear: new Date().getFullYear(),
+      currentMonth: new Date().getMonth(), // 0-11
+      selectedDate: toYMD(new Date()),
+      events: [],
+      holidays: {} // { '2026-01-01': '元日' }
+    };
+
+    function toYMD(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    async function init() {
+      fetchHolidays();
+      if (state.passcode) {
+        document.getElementById('lockScreen').classList.add('hidden');
+        await loadAllData(false);
+      } else {
+        renderCalendar();
+        renderDayEvents();
+      }
+    }
+
+    async function unlockApp() {
+      const input = document.getElementById('passcodeInput').value.trim();
+      if (!input) return;
+      state.passcode = input;
+      const ok = await loadAllData(true);
+      if (ok) {
+        sessionStorage.setItem('couple_cal_pass', input);
+        document.getElementById('lockScreen').classList.add('hidden');
+        document.getElementById('lockError').textContent = '';
+      } else {
+        state.passcode = '';
+        document.getElementById('lockError').textContent = 'パスコードが違います';
+      }
+    }
+
+    async function loadAllData(notify) {
+      try {
+        const res = await fetch(`${GAS_URL}?passcode=${encodeURIComponent(state.passcode)}`);
+        const data = await res.json();
+        if (data.status === 'unauthorized') {
+          return false;
+        }
+        if (data.status === 'ok') {
+          state.events = data.events || [];
+          renderCalendar();
+          renderDayEvents();
+          if (data.location) {
+            fetchWeather(data.location.lat, data.location.lon);
+          }
+          if (notify) showToast('最新データを読み込みました');
+          return true;
+        }
+      } catch (err) {
+        console.error(err);
+        if (notify) showToast('通信エラーが発生しました');
+      }
+      return false;
+    }
+
+    async function fetchHolidays() {
+      try {
+        const res = await fetch('https://holidays-jp.github.io/api/v1/date.json');
+        state.holidays = await res.json();
+        renderCalendar();
+        renderDayEvents();
+      } catch (e) {
+        console.warn('祝日API取得失敗', e);
+      }
+    }
+
+    function weatherCodeToEmoji(code) {
+      if (code === 0) return '☀️';
+      if ([1, 2].includes(code)) return '🌤️';
+      if (code === 3) return '☁️';
+      if ([45, 48].includes(code)) return '🌫️';
+      if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return '🌧️';
+      if ([71, 73, 75, 77, 85, 86].includes(code)) return '❄️';
+      if ([95, 96, 99].includes(code)) return '⛈️';
+      return '🌡️';
+    }
+
+    async function fetchWeather(lat, lon) {
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=Asia%2FTokyo`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data.daily) return;
+
+        const strip = document.getElementById('weatherStrip');
+        strip.innerHTML = '';
+        data.daily.time.slice(0, 7).forEach((dateStr, idx) => {
+          const mmdd = dateStr.slice(5).replace('-', '/');
+          const icon = weatherCodeToEmoji(data.daily.weathercode[idx]);
+          const maxT = Math.round(data.daily.temperature_2m_max[idx]);
+          const minT = Math.round(data.daily.temperature_2m_min[idx]);
+          const chip = document.createElement('div');
+          chip.className = 'weather-chip';
+          chip.innerHTML = `
+            <span>${mmdd}</span>
+            <span style="font-size:1rem;">${icon}</span>
+            <span class="weather-temp"><span class="temp-max">${maxT}°</span>/<span class="temp-min">${minT}°</span></span>
+          `;
+          strip.appendChild(chip);
+        });
+      } catch (e) {
+        console.warn('天気API取得失敗', e);
+      }
+    }
+
+    function changeMonth(delta) {
+      state.currentMonth += delta;
+      if (state.currentMonth < 0) {
+        state.currentMonth = 11;
+        state.currentYear--;
+      } else if (state.currentMonth > 11) {
+        state.currentMonth = 0;
+        state.currentYear++;
+      }
+      renderCalendar();
+    }
+
+    function getEventsForDate(ymd) {
+      return state.events
+        .filter(ev => {
+          const start = ev.date;
+          const end = ev.endDate || ev.date;
+          return ymd >= start && ymd <= end;
+        })
+        .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+    }
+
+    function renderCalendar() {
+      const year = state.currentYear;
+      const month = state.currentMonth;
+      document.getElementById('monthLabel').textContent = `${year}年 ${month + 1}月`;
+
+      const firstDay = new Date(year, month, 1);
+      const lastDay = new Date(year, month + 1, 0);
+      const startWeekday = firstDay.getDay();
+      const totalDays = lastDay.getDate();
+      const prevLastDay = new Date(year, month, 0).getDate();
+
+      const todayStr = toYMD(new Date());
+      const grid = document.getElementById('daysGrid');
+      grid.innerHTML = '';
+
+      // 前月分
+      for (let i = startWeekday - 1; i >= 0; i--) {
+        const d = prevLastDay - i;
+        const prevMonthDate = new Date(year, month - 1, d);
+        grid.appendChild(createDayCell(prevMonthDate, true, todayStr));
+      }
+
+      // 当月分
+      for (let d = 1; d <= totalDays; d++) {
+        const dateObj = new Date(year, month, d);
+        grid.appendChild(createDayCell(dateObj, false, todayStr));
+      }
+
+      // 次月分（行揃え）
+      const remainder = grid.children.length % 7;
+      if (remainder > 0) {
+        for (let d = 1; d <= 7 - remainder; d++) {
+          const nextMonthDate = new Date(year, month + 1, d);
+          grid.appendChild(createDayCell(nextMonthDate, true, todayStr));
+        }
+      }
+    }
+
+    function createDayCell(dateObj, isOtherMonth, todayStr) {
+      const ymd = toYMD(dateObj);
+      const dow = dateObj.getDay();
+      const holidayName = state.holidays[ymd] || '';
+      const dayEvents = getEventsForDate(ymd);
+
+      const cell = document.createElement('div');
+      cell.className = 'day-cell';
+      if (isOtherMonth) cell.classList.add('other-month');
+      if (ymd === todayStr) cell.classList.add('today');
+      if (ymd === state.selectedDate) cell.classList.add('selected');
+
+      const numClass = ['day-num'];
+      if (holidayName || dow === 0) numClass.push('holiday');
+      else if (dow === 6) numClass.push('sat');
+
+      let html = `<div class="${numClass.join(' ')}">${dateObj.getDate()}</div>`;
+      if (holidayName) {
+        html += `<div class="holiday-name">${escapeHtml(holidayName)}</div>`;
+      }
+
+      dayEvents.slice(0, 3).forEach(ev => {
+        html += `<div class="mini-event who-${ev.who || 'pair'}">${ev.time ? ev.time + ' ' : ''}${escapeHtml(ev.title)}</div>`;
+      });
+      if (dayEvents.length > 3) {
+        html += `<div style="font-size:0.58rem;color:var(--muted);">+${dayEvents.length - 3}件</div>`;
+      }
+
+      cell.innerHTML = html;
+      cell.onclick = () => {
+        state.selectedDate = ymd;
+        if (isOtherMonth) {
+          state.currentYear = dateObj.getFullYear();
+          state.currentMonth = dateObj.getMonth();
+        }
+        renderCalendar();
+        renderDayEvents();
+      };
+      return cell;
+    }
+
+    function renderDayEvents() {
+      const ymd = state.selectedDate;
+      const [y, m, d] = ymd.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const wNames = ['日', '月', '火', '水', '木', '金', '土'];
+      const holidayName = state.holidays[ymd];
+
+      document.getElementById('selectedDateTitle').textContent =
+        `${m}月${d}日（${wNames[dt.getDay()]}）${holidayName ? '・' + holidayName : ''}`;
+
+      const listEl = document.getElementById('dayEventsList');
+      const dayEvents = getEventsForDate(ymd);
+
+      if (dayEvents.length === 0) {
+        listEl.innerHTML = `<div class="empty-msg">この日の予定はありません</div>`;
+        return;
+      }
+
+      listEl.innerHTML = '';
+      dayEvents.forEach(ev => {
+        const card = document.createElement('div');
+        card.className = 'event-card';
+        card.dataset.who = ev.who || 'pair';
+        const whoText = WHO_LABELS[ev.who] || ev.who;
+        const sourceBadge = ev.source === 'gcal' ? 'Googleカレンダー連携' : 'アプリ登録';
+
+        card.innerHTML = `
+          <div class="event-top">
+            <span class="badge who-${ev.who || 'pair'}">${whoText}</span>
+            <span>${ev.time ? ev.time : '終日'}</span>
+            <span>・${sourceBadge}</span>
+            ${ev.isCountdown ? '<span>・🎉カウントダウン</span>' : ''}
+          </div>
+          <div class="event-title">${escapeHtml(ev.title)}</div>
+          ${ev.memo ? `<div class="event-memo">${escapeHtml(ev.memo)}</div>` : ''}
+        `;
+
+        if (ev.source === 'sheet') {
+          card.onclick = () => openEventModal(ev);
+        } else {
+          card.style.cursor = 'default';
+        }
+        listEl.appendChild(card);
+      });
+    }
+
+    function openEventModal(ev = null) {
+      const modal = document.getElementById('eventModal');
+      if (ev) {
+        document.getElementById('modalTitle').textContent = '予定を編集';
+        document.getElementById('evtId').value = ev.id;
+        document.getElementById('evtDate').value = ev.date;
+        document.getElementById('evtEndDate').value = ev.endDate || ev.date;
+        document.getElementById('evtTime').value = ev.time || '';
+        document.getElementById('evtWho').value = ev.who || 'pair';
+        document.getElementById('evtTitle').value = ev.title || '';
+        document.getElementById('evtMemo').value = ev.memo || '';
+        document.getElementById('evtCountdown').checked = !!ev.isCountdown;
+        document.getElementById('btnDeleteEvt').style.display = 'inline-block';
+      } else {
+        document.getElementById('modalTitle').textContent = '予定を追加';
+        document.getElementById('evtId').value = '';
+        document.getElementById('evtDate').value = state.selectedDate;
+        document.getElementById('evtEndDate').value = state.selectedDate;
+        document.getElementById('evtTime').value = '';
+        document.getElementById('evtWho').value = 'pair';
+        document.getElementById('evtTitle').value = '';
+        document.getElementById('evtMemo').value = '';
+        document.getElementById('evtCountdown').checked = false;
+        document.getElementById('btnDeleteEvt').style.display = 'none';
+      }
+      modal.classList.add('show');
+    }
+
+    function closeEventModal() {
+      document.getElementById('eventModal').classList.remove('show');
+    }
+
+    function closeModalOnBackdrop(e) {
+      if (e.target.id === 'eventModal') closeEventModal();
+    }
+
+    async function saveEvent() {
+      const title = document.getElementById('evtTitle').value.trim();
+      const date = document.getElementById('evtDate').value;
+      if (!title || !date) {
+        showToast('日付とタイトルを入力してください');
+        return;
+      }
+
+      const payloadEvent = {
+        id: document.getElementById('evtId').value || ('evt_' + Date.now()),
+        date: date,
+        endDate: document.getElementById('evtEndDate').value || date,
+        time: document.getElementById('evtTime').value,
+        who: document.getElementById('evtWho').value,
+        title: title,
+        memo: document.getElementById('evtMemo').value,
+        isCountdown: document.getElementById('evtCountdown').checked
+      };
+
+      closeEventModal();
+      showToast('保存中...');
+
+      try {
+        // GASのdoPostはCORS回避のため text/plain で送信するのが安定します
+        await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveEvent',
+            passcode: state.passcode,
+            event: payloadEvent
+          })
+        });
+        await loadAllData(false);
+        showToast('予定を保存しました');
+      } catch (err) {
+        console.error(err);
+        showToast('保存に失敗しました');
+      }
+    }
+
+    async function deleteCurrentEvent() {
+      const id = document.getElementById('evtId').value;
+      if (!id || !confirm('この予定を削除しますか？')) return;
+
+      closeEventModal();
+      showToast('削除中...');
+
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'deleteEvent',
+            passcode: state.passcode,
+            id: id
+          })
+        });
+        await loadAllData(false);
+        showToast('予定を削除しました');
+      } catch (err) {
+        console.error(err);
+        showToast('削除に失敗しました');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    init();
+  </script>
+</body>
+</html>
