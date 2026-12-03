@@ -390,6 +390,44 @@
     }
     .section-heading { font-size: 0.98rem; font-weight: 700; margin: 0 0 10px; }
 
+    /* 行きたい／行った場所 サブタブ */
+    .subtab-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .subtab-btn {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .subtab-btn.active {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: var(--primary);
+    }
+    .subtab-count {
+      background: #e2e8f0;
+      color: var(--text);
+      font-size: 0.72rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+    .subtab-btn.active .subtab-count {
+      background: var(--primary);
+      color: #fff;
+    }
+
     .ai-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
     .ai-result-card {
       background: #f8fafc;
@@ -412,7 +450,60 @@
     }
     .wish-left { display: flex; gap: 10px; flex: 1; min-width: 0; }
     .wish-left input[type="checkbox"] { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; cursor: pointer; }
-    .wish-title.done { text-decoration: line-through; color: var(--muted); }
+    .wish-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn-go-visited {
+      background: #ecfdf5;
+      border: 1px solid #86efac;
+      color: #15803d;
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-go-visited:active { background: #dcfce7; }
+
+    .memory-card {
+      background: var(--surface);
+      border: 1px solid #bbf7d0;
+      border-left: 4px solid #10b981;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .memory-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .visited-date-badge {
+      background: #dcfce7;
+      color: #15803d;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+    }
+    .memory-note-box {
+      margin-top: 8px;
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.82rem;
+      color: #1e293b;
+      white-space: pre-wrap;
+    }
 
     .note-add-row { display: flex; gap: 8px; margin-bottom: 8px; }
     .note-item {
@@ -606,7 +697,6 @@
 
   <!-- タブ1: カレンダー -->
   <section id="tab-calendar" class="tab-view active">
-    <!-- ステータス・帰宅コール -->
     <div class="status-card">
       <div class="status-top">
         <span id="latestStatusText" class="status-latest">📡 ステータス未送信</span>
@@ -668,47 +758,69 @@
     </div>
   </section>
 
-  <!-- タブ2: 行きたい（ウィッシュリスト＆AIピックアップ） -->
+  <!-- タブ2: 行きたい／行った場所（思い出） -->
   <section id="tab-wishlist" class="tab-view">
     <div class="page-section">
-      <!-- AIピックアップ -->
-      <div class="box-card">
-        <h2 class="section-heading">🎲 今日なに食べる？／どこ行く？ AIピックアップ</h2>
-        <div class="ai-row">
-          <input type="text" id="aiPref" value="茨城県" placeholder="都道府県" />
-          <input type="text" id="aiCity" value="土浦市" placeholder="市区町村（例：柏市、つくば市）" />
-        </div>
-        <div class="note-add-row">
-          <select id="aiScene">
-            <option value="ランチ">ランチ</option>
-            <option value="ディナー">ディナー</option>
-            <option value="フリー（お出かけ・カフェなど）">フリー</option>
-          </select>
-          <button type="button" class="btn btn-primary" onclick="runAiPick()">AIに聞く</button>
-        </div>
-        <div id="aiResults"></div>
+      <!-- サブタブ切り替え -->
+      <div class="subtab-bar">
+        <button type="button" id="subtabWantBtn" class="subtab-btn active" onclick="switchWishSubtab('want')">
+          <span>📍 行きたい場所</span>
+          <span id="wantCountBadge" class="subtab-count">0</span>
+        </button>
+        <button type="button" id="subtabVisitedBtn" class="subtab-btn" onclick="switchWishSubtab('visited')">
+          <span>🎉 行った場所</span>
+          <span id="visitedCountBadge" class="subtab-count">0</span>
+        </button>
       </div>
 
-      <!-- ウィッシュリスト追加 -->
-      <div class="box-card">
-        <h2 class="section-heading">📍 ふたりで行きたい場所・やりたいこと</h2>
-        <div class="note-add-row">
-          <select id="wishCategory" style="max-width:110px;">
-            <option value="グルメ">グルメ</option>
-            <option value="お出かけ">お出かけ</option>
-            <option value="旅行">旅行</option>
-            <option value="やりたい">やりたい</option>
-          </select>
-          <input type="text" id="wishArea" placeholder="エリア（例：土浦、京都）" style="max-width:130px;" />
+      <!-- サブページA: 行きたい場所 -->
+      <div id="wishSubpageWant">
+        <div class="box-card">
+          <h2 class="section-heading">🎲 今日なに食べる？／どこ行く？ AIピックアップ</h2>
+          <div class="ai-row">
+            <input type="text" id="aiPref" value="茨城県" placeholder="都道府県" />
+            <input type="text" id="aiCity" value="土浦市" placeholder="市区町村（例：柏市、つくば市）" />
+          </div>
+          <div class="note-add-row">
+            <select id="aiScene">
+              <option value="ランチ">ランチ</option>
+              <option value="ディナー">ディナー</option>
+              <option value="フリー（お出かけ・カフェなど）">フリー</option>
+            </select>
+            <button type="button" class="btn btn-primary" onclick="runAiPick()">AIに聞く</button>
+          </div>
+          <div id="aiResults"></div>
         </div>
-        <div class="note-add-row">
-          <input type="text" id="wishTitle" placeholder="店名・スポット名・やりたいこと" />
-          <button type="button" class="btn btn-primary" onclick="addWishlistItem()">追加</button>
+
+        <div class="box-card">
+          <h2 class="section-heading">📍 ふたりで行きたい場所・やりたいこと</h2>
+          <div class="note-add-row">
+            <select id="wishCategory" style="max-width:110px;">
+              <option value="グルメ">グルメ</option>
+              <option value="お出かけ">お出かけ</option>
+              <option value="旅行">旅行</option>
+              <option value="やりたい">やりたい</option>
+            </select>
+            <input type="text" id="wishArea" placeholder="エリア（例：土浦、京都）" style="max-width:130px;" />
+          </div>
+          <div class="note-add-row">
+            <input type="text" id="wishTitle" placeholder="店名・スポット名・やりたいこと" />
+            <button type="button" class="btn btn-primary" onclick="addWishlistItem()">追加</button>
+          </div>
+          <input type="text" id="wishMemo" placeholder="メモやGoogleマップURL（任意）" style="font-size:0.84rem;" />
         </div>
-        <input type="text" id="wishMemo" placeholder="メモやGoogleマップURL（任意）" style="font-size:0.84rem;" />
+
+        <div id="wishlistContainer"></div>
       </div>
 
-      <div id="wishlistContainer"></div>
+      <!-- サブページB: 行った場所（二人の思い出） -->
+      <div id="wishSubpageVisited" style="display:none;">
+        <div class="box-card">
+          <h2 class="section-heading" style="margin-bottom:4px;">🎉 ふたりの「行った場所」アルバム</h2>
+          <p style="margin:0;font-size:0.8rem;color:var(--muted);">「行きたい場所」から選んだスポットや思い出の記録がここに積み上がります。</p>
+        </div>
+        <div id="visitedContainer"></div>
+      </div>
     </div>
   </section>
 
@@ -801,6 +913,28 @@
     </div>
   </div>
 
+  <!-- 行った場所へ移動／思い出編集モーダル -->
+  <div id="visitedModal" class="modal-backdrop" onclick="closeVisitedModalOnBackdrop(event)">
+    <div class="modal">
+      <div id="visitedModalTitle" class="modal-title">🎉 行った場所に記録する</div>
+      <input type="hidden" id="visItemId" />
+      <input type="hidden" id="visEditMode" value="move" />
+      <div id="visSpotName" style="font-weight:700;font-size:0.95rem;margin-bottom:12px;color:#0f172a;"></div>
+      <div class="form-group">
+        <label>行った日</label>
+        <input type="date" id="visDate" />
+      </div>
+      <div class="form-group">
+        <label>感想メモ・思い出（任意）</label>
+        <textarea id="visMemo" rows="3" placeholder="例：常陸牛が最高だった！また記念日に来たい"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeVisitedModal()">キャンセル</button>
+        <button type="button" id="btnSaveVisited" class="btn btn-primary" onclick="submitVisitedModal()">行った場所へ移動</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ステータスボタン 追加/編集/削除モーダル -->
   <div id="statusBtnModal" class="modal-backdrop" onclick="closeStatusBtnModalOnBackdrop(event)">
     <div class="modal">
@@ -847,7 +981,7 @@
 
     const TAB_TITLES = {
       calendar: '📅 ふたりスケジュール',
-      wishlist: '📍 行きたい・AI提案',
+      wishlist: '📍 行きたい・行った場所',
       notes: '💬 連絡事項'
     };
 
@@ -863,6 +997,7 @@
     let state = {
       passcode: sessionStorage.getItem('couple_cal_pass') || '',
       activeTab: 'calendar',
+      wishSubtab: 'want', // 'want' | 'visited'
       currentYear: new Date().getFullYear(),
       currentMonth: new Date().getMonth(),
       selectedDate: toYMD(new Date()),
@@ -936,6 +1071,16 @@
 
       if (tabName === 'wishlist') renderWishlist();
       if (tabName === 'notes') renderNotes();
+    }
+
+    function switchWishSubtab(subtab) {
+      state.wishSubtab = subtab;
+      const isWant = subtab === 'want';
+      document.getElementById('subtabWantBtn').classList.toggle('active', isWant);
+      document.getElementById('subtabVisitedBtn').classList.toggle('active', !isWant);
+      document.getElementById('wishSubpageWant').style.display = isWant ? 'block' : 'none';
+      document.getElementById('wishSubpageVisited').style.display = isWant ? 'none' : 'block';
+      renderWishlist();
     }
 
     async function init() {
@@ -1386,7 +1531,7 @@
       });
     }
 
-    /* --- AIピックアップ＆ウィッシュリスト --- */
+    /* --- AIピックアップ＆ウィッシュリスト＆行った場所 --- */
     async function runAiPick() {
       const prefecture = document.getElementById('aiPref').value.trim();
       const city = document.getElementById('aiCity').value.trim();
@@ -1463,7 +1608,9 @@
         title: s.title || '',
         mapUrl,
         memo: s.reason || '',
-        done: false
+        done: false,
+        visitedDate: '',
+        visitedMemo: ''
       };
       state.wishlist.unshift(newItem);
       renderWishlist();
@@ -1490,7 +1637,9 @@
         title,
         mapUrl: isUrl ? rawMemo : '',
         memo: isUrl ? '' : rawMemo,
-        done: false
+        done: false,
+        visitedDate: '',
+        visitedMemo: ''
       };
 
       titleInput.value = '';
@@ -1503,15 +1652,87 @@
       await postWishlist(newItem);
     }
 
-    async function toggleWishlistDone(id, done) {
+    function openVisitedModal(item, mode = 'move') {
+      document.getElementById('visItemId').value = item.id;
+      document.getElementById('visEditMode').value = mode;
+      document.getElementById('visSpotName').textContent =
+        `${item.title}${item.area ? `（${item.area}）` : ''}`;
+      document.getElementById('visDate').value = item.visitedDate || toYMD(new Date());
+      document.getElementById('visMemo').value = item.visitedMemo || '';
+
+      if (mode === 'move') {
+        document.getElementById('visitedModalTitle').textContent = '🎉 行った場所に記録する';
+        document.getElementById('btnSaveVisited').textContent = '行った場所へ移動';
+      } else {
+        document.getElementById('visitedModalTitle').textContent = '✏️ 思い出の記録を編集';
+        document.getElementById('btnSaveVisited').textContent = '記録を保存';
+      }
+      document.getElementById('visitedModal').classList.add('show');
+    }
+
+    function closeVisitedModal() {
+      document.getElementById('visitedModal').classList.remove('show');
+    }
+
+    function closeVisitedModalOnBackdrop(e) {
+      if (e.target.id === 'visitedModal') closeVisitedModal();
+    }
+
+    async function submitVisitedModal() {
+      const id = document.getElementById('visItemId').value;
+      const mode = document.getElementById('visEditMode').value;
+      const visitedDate = document.getElementById('visDate').value || toYMD(new Date());
+      const visitedMemo = document.getElementById('visMemo').value.trim();
+
+      const target = state.wishlist.find(x => x.id === id);
+      if (!target) {
+        closeVisitedModal();
+        return;
+      }
+
+      target.done = true;
+      target.visitedDate = visitedDate;
+      target.visitedMemo = visitedMemo;
+
+      closeVisitedModal();
+      if (mode === 'move') {
+        state.wishSubtab = 'visited';
+        switchWishSubtab('visited');
+        showToast('「行った場所」に移動しました！');
+      } else {
+        renderWishlist();
+        showToast('思い出の記録を保存しました');
+      }
+
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: mode === 'move' ? 'moveToVisited' : 'updateVisitedMemory',
+            passcode: state.passcode,
+            id,
+            visitedDate,
+            visitedMemo,
+            notify: mode === 'move'
+          })
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function returnToWantList(id) {
       const target = state.wishlist.find(x => x.id === id);
       if (!target) return;
-      target.done = done;
+      target.done = false;
       renderWishlist();
+      showToast('「行きたい場所」に戻しました');
       await postWishlist(target);
     }
 
     async function deleteWishlistItem(id) {
+      if (!confirm('この項目を削除しますか？')) return;
       state.wishlist = state.wishlist.filter(x => x.id !== id);
       renderWishlist();
       showToast('削除しました');
@@ -1539,36 +1760,88 @@
     }
 
     function renderWishlist() {
-      const el = document.getElementById('wishlistContainer');
-      const items = state.wishlist || [];
-      if (items.length === 0) {
-        el.innerHTML = `<div class="empty-msg">行きたい場所・やりたいことはまだありません</div>`;
-        return;
+      const all = state.wishlist || [];
+      const wantItems = all.filter(w => !w.done);
+      const visitedItems = all.filter(w => !!w.done).sort((a, b) =>
+        String(b.visitedDate || '').localeCompare(String(a.visitedDate || ''))
+      );
+
+      document.getElementById('wantCountBadge').textContent = wantItems.length;
+      document.getElementById('visitedCountBadge').textContent = visitedItems.length;
+
+      // 1. 行きたい場所リスト
+      const wantEl = document.getElementById('wishlistContainer');
+      if (wantItems.length === 0) {
+        wantEl.innerHTML = `<div class="empty-msg">行きたい場所・やりたいことはまだありません</div>`;
+      } else {
+        wantEl.innerHTML = '';
+        wantItems.forEach(w => {
+          const row = document.createElement('div');
+          row.className = 'wish-item';
+          const mapLink = w.mapUrl
+            ? `<a href="${escapeAttr(w.mapUrl)}" target="_blank" rel="noopener" style="font-size:0.74rem;color:var(--primary);text-decoration:none;font-weight:700;">🗺️ 地図</a>`
+            : '';
+
+          row.innerHTML = `
+            <div class="wish-left">
+              <div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span class="cat-tag">${escapeHtml(w.category || 'グルメ')}</span>
+                  ${w.area ? `<span style="font-size:0.74rem;color:var(--muted);">${escapeHtml(w.area)}</span>` : ''}
+                  ${mapLink}
+                </div>
+                <div style="font-weight:700;font-size:0.94rem;margin-top:4px;">${escapeHtml(w.title)}</div>
+                ${w.memo ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:2px;">${escapeHtml(w.memo)}</div>` : ''}
+              </div>
+            </div>
+            <div class="wish-actions">
+              <button type="button" class="btn-go-visited" onclick="openVisitedModalById('${escapeAttr(w.id)}', 'move')">🎉 行った場所へ</button>
+              <button type="button" class="btn-del-small" onclick="deleteWishlistItem('${escapeAttr(w.id)}')" title="削除">✕</button>
+            </div>
+          `;
+          wantEl.appendChild(row);
+        });
       }
-      el.innerHTML = '';
-      items.forEach(w => {
-        const row = document.createElement('div');
-        row.className = 'wish-item';
-        const mapLink = w.mapUrl
-          ? `<a href="${escapeAttr(w.mapUrl)}" target="_blank" rel="noopener" style="font-size:0.74rem;color:var(--primary);text-decoration:none;font-weight:700;">🗺️ 地図</a>`
-          : '';
-        row.innerHTML = `
-          <div class="wish-left">
-            <input type="checkbox" ${w.done ? 'checked' : ''} onchange="toggleWishlistDone('${w.id}', this.checked)" />
-            <div>
+
+      // 2. 行った場所（思い出）リスト
+      const visEl = document.getElementById('visitedContainer');
+      if (visitedItems.length === 0) {
+        visEl.innerHTML = `<div class="empty-msg">まだ「行った場所」はありません。行きたい場所から選んで思い出を残しましょう！</div>`;
+      } else {
+        visEl.innerHTML = '';
+        visitedItems.forEach(w => {
+          const card = document.createElement('div');
+          card.className = 'memory-card';
+          const mapLink = w.mapUrl
+            ? `<a href="${escapeAttr(w.mapUrl)}" target="_blank" rel="noopener" style="font-size:0.74rem;color:var(--primary);text-decoration:none;font-weight:700;">🗺️ 地図</a>`
+            : '';
+
+          card.innerHTML = `
+            <div class="memory-meta">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                ${w.visitedDate ? `<span class="visited-date-badge">📅 ${escapeHtml(w.visitedDate)}</span>` : ''}
                 <span class="cat-tag">${escapeHtml(w.category || 'グルメ')}</span>
-                ${w.area ? `<span style="font-size:0.74rem;color:var(--muted);">${escapeHtml(w.area)}</span>` : ''}
+                ${w.area ? `<span>${escapeHtml(w.area)}</span>` : ''}
                 ${mapLink}
               </div>
-              <div class="wish-title ${w.done ? 'done' : ''}" style="font-weight:700;font-size:0.92rem;margin-top:3px;">${escapeHtml(w.title)}</div>
-              ${w.memo ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:2px;">${escapeHtml(w.memo)}</div>` : ''}
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn-icon" style="padding:4px 8px;font-size:0.72rem;" onclick="openVisitedModalById('${escapeAttr(w.id)}', 'edit')">✏️ 記録編集</button>
+                <button type="button" class="btn-icon" style="padding:4px 8px;font-size:0.72rem;" onclick="returnToWantList('${escapeAttr(w.id)}')">↩ 行きたいに戻す</button>
+              </div>
             </div>
-          </div>
-          <button class="btn-del-small" onclick="deleteWishlistItem('${w.id}')" title="削除">✕</button>
-        `;
-        el.appendChild(row);
-      });
+            <div style="font-weight:700;font-size:0.98rem;margin-top:6px;">${escapeHtml(w.title)}</div>
+            ${w.visitedMemo
+              ? `<div class="memory-note-box">💬 ${escapeHtml(w.visitedMemo)}</div>`
+              : (w.memo ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">メモ：${escapeHtml(w.memo)}</div>` : '')}
+          `;
+          visEl.appendChild(card);
+        });
+      }
+    }
+
+    function openVisitedModalById(id, mode) {
+      const item = state.wishlist.find(x => x.id === id);
+      if (item) openVisitedModal(item, mode);
     }
 
     /* --- 連絡事項 --- */
@@ -1768,3 +2041,10 @@
   </script>
 </body>
 </html>
+```[cite: 11]
+
+### 反映後のチェックポイント
+1. `Wishlist` シートの1行目（ヘッダー）が `A〜G` までなら、H1に `visitedDate`、I1に `visitedMemo` を入れておくとシートを見たときも分かりやすいです（空欄のままでも動作します）。
+2. 「行きたい」タブを開くと「📍 行きたい場所」と「🎉 行った場所」のタブが出るので、行きたい場所の **「🎉 行った場所へ」** を押して日付や感想を入れてみてください！
+
+動かしてみて、表示や保存で気になるところがあればいつでも教えてくださいね。
