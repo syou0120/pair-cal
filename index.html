@@ -74,16 +74,47 @@
     }
     .month-label { font-size: 1.15rem; font-weight: 700; }
 
-    .legend {
+    /* 表示・非表示フィルターボタン群 */
+    .filter-bar {
       display: flex;
-      gap: 10px;
-      padding: 0 16px 10px;
-      font-size: 0.72rem;
-      color: var(--muted);
+      align-items: center;
+      gap: 6px;
+      padding: 0 12px 10px;
       flex-wrap: wrap;
     }
-    .legend-item { display: flex; align-items: center; gap: 4px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s, background 0.15s, border-color 0.15s;
+    }
+    .filter-chip:active { transform: scale(0.96); }
+    .filter-chip.off {
+      opacity: 0.42;
+      background: #f1f5f9;
+      border-style: dashed;
+      text-decoration: line-through;
+    }
+    .filter-all-btn {
+      margin-left: auto;
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
 
     .calendar-wrap { padding: 0 10px; }
     .weekdays, .days-grid {
@@ -510,12 +541,24 @@
       <button class="btn-icon" onclick="changeMonth(1)">次月 ▶</button>
     </div>
 
-    <div class="legend">
-      <span class="legend-item"><i class="dot" style="background:var(--me)"></i>自分</span>
-      <span class="legend-item"><i class="dot" style="background:var(--wife)"></i>妻</span>
-      <span class="legend-item"><i class="dot" style="background:var(--pair)"></i>二人</span>
-      <span class="legend-item"><i class="dot" style="background:var(--work)"></i>仕事</span>
-      <span class="legend-item"><i class="dot" style="background:var(--kashima)"></i>鹿島</span>
+    <!-- 表示・非表示切り替えバー -->
+    <div id="filterBar" class="filter-bar">
+      <button type="button" class="filter-chip" data-who="me" onclick="toggleWhoFilter('me')">
+        <i class="dot" style="background:var(--me)"></i>自分
+      </button>
+      <button type="button" class="filter-chip" data-who="wife" onclick="toggleWhoFilter('wife')">
+        <i class="dot" style="background:var(--wife)"></i>妻
+      </button>
+      <button type="button" class="filter-chip" data-who="pair" onclick="toggleWhoFilter('pair')">
+        <i class="dot" style="background:var(--pair)"></i>二人
+      </button>
+      <button type="button" class="filter-chip" data-who="work" onclick="toggleWhoFilter('work')">
+        <i class="dot" style="background:var(--work)"></i>仕事
+      </button>
+      <button type="button" class="filter-chip" data-who="kashima" onclick="toggleWhoFilter('kashima')">
+        <i class="dot" style="background:var(--kashima)"></i>鹿島
+      </button>
+      <button type="button" class="filter-all-btn" onclick="resetWhoFilters()">全表示</button>
     </div>
 
     <div class="calendar-wrap">
@@ -651,11 +694,28 @@
       kashima: '鹿島'
     };
 
+    const DEFAULT_VISIBLE = {
+      me: true,
+      wife: true,
+      pair: true,
+      work: true,
+      kashima: true
+    };
+
     const TAB_TITLES = {
       calendar: '📅 ふたりスケジュール',
       countdown: '🎉 カウントダウン',
       notes: '💬 連絡事項'
     };
+
+    function loadSavedFilters() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('couple_cal_visible_who') || 'null');
+        return { ...DEFAULT_VISIBLE, ...(saved || {}) };
+      } catch (e) {
+        return { ...DEFAULT_VISIBLE };
+      }
+    }
 
     let state = {
       passcode: sessionStorage.getItem('couple_cal_pass') || '',
@@ -663,6 +723,7 @@
       currentYear: new Date().getFullYear(),
       currentMonth: new Date().getMonth(),
       selectedDate: toYMD(new Date()),
+      visibleWho: loadSavedFilters(),
       events: [],
       lists: [],
       holidays: {},
@@ -683,6 +744,39 @@
       setTimeout(() => el.classList.remove('show'), 2400);
     }
 
+    function isWhoVisible(who) {
+      const key = WHO_LABELS[who] ? who : 'pair';
+      return state.visibleWho[key] !== false;
+    }
+
+    function updateFilterButtonsUI() {
+      document.querySelectorAll('.filter-chip').forEach(btn => {
+        const who = btn.dataset.who;
+        btn.classList.toggle('off', state.visibleWho[who] === false);
+      });
+    }
+
+    function toggleWhoFilter(who) {
+      const current = state.visibleWho[who] !== false;
+      state.visibleWho[who] = !current;
+      localStorage.setItem('couple_cal_visible_who', JSON.stringify(state.visibleWho));
+      updateFilterButtonsUI();
+      renderCalendar();
+      renderDayEvents();
+      renderCountdown();
+      showToast(`${WHO_LABELS[who]}を${state.visibleWho[who] ? '表示' : '非表示'}にしました`);
+    }
+
+    function resetWhoFilters() {
+      state.visibleWho = { ...DEFAULT_VISIBLE };
+      localStorage.setItem('couple_cal_visible_who', JSON.stringify(state.visibleWho));
+      updateFilterButtonsUI();
+      renderCalendar();
+      renderDayEvents();
+      renderCountdown();
+      showToast('すべて表示にしました');
+    }
+
     function switchTab(tabName) {
       state.activeTab = tabName;
       document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
@@ -700,6 +794,7 @@
     }
 
     async function init() {
+      updateFilterButtonsUI();
       fetchHolidays();
       if (state.passcode) {
         document.getElementById('lockScreen').classList.add('hidden');
@@ -811,6 +906,7 @@
     function getEventsForDate(ymd) {
       return state.events
         .filter(ev => {
+          if (!isWhoVisible(ev.who)) return false;
           const start = ev.date;
           const end = ev.endDate || ev.date;
           return ymd >= start && ymd <= end;
@@ -920,7 +1016,7 @@
       }
 
       if (dayEvents.length === 0) {
-        html += `<div class="empty-msg">この日の予定はありません</div>`;
+        html += `<div class="empty-msg">表示中の予定はありません</div>`;
         listEl.innerHTML = html;
         return;
       }
@@ -960,7 +1056,7 @@
       const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 
       const targets = state.events
-        .filter(ev => ev.isCountdown && ev.date)
+        .filter(ev => ev.isCountdown && ev.date && isWhoVisible(ev.who))
         .map(ev => {
           const [y, m, d] = ev.date.split('-').map(Number);
           const targetMidnight = new Date(y, m - 1, d).getTime();
