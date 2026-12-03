@@ -7,7 +7,6 @@
   <title>ふたりスケジュール</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%231e293b'/%3E%3Crect x='96' y='128' width='320' height='288' rx='36' fill='%23ffffff'/%3E%3Cpath d='M96 164c0-19.9 16.1-36 36-36h248c19.9 0 36 16.1 36 36v44H96v-44z' fill='%232563eb'/%3E%3Ccircle cx='176' cy='112' r='20' fill='%2394a3b8'/%3E%3Ccircle cx='336' cy='112' r='20' fill='%2394a3b8'/%3E%3Cpath d='M256 366c-52-38-86-66-86-102 0-26 20-46 45-46 16 0 31 8 41 21 10-13 25-21 41-21 25 0 45 20 45 46 0 36-34 64-86 102z' fill='%23ec4899'/%3E%3C/svg%3E" />
-  
   <style>
     :root {
       --bg: #f8fafc;
@@ -58,7 +57,7 @@
       border: none;
       border-radius: 8px;
       padding: 7px 10px;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       font-weight: 600;
       color: var(--text);
       cursor: pointer;
@@ -68,16 +67,77 @@
     .tab-view { display: none; }
     .tab-view.active { display: block; }
 
-    /* カレンダー画面 */
+    /* ステータス・帰宅コールカード */
+    .status-card {
+      margin: 10px 12px 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .status-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .status-latest {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #0f172a;
+      background: #f1f5f9;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .status-btn-grid {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .status-chip-wrap {
+      display: inline-flex;
+      align-items: center;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .status-send-btn {
+      background: none;
+      border: none;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #1d4ed8;
+      cursor: pointer;
+    }
+    .status-send-btn:active { background: #dbeafe; }
+    .status-edit-btn {
+      background: none;
+      border: none;
+      border-left: 1px solid #bfdbfe;
+      padding: 6px 7px;
+      font-size: 0.7rem;
+      color: #3b82f6;
+      cursor: pointer;
+    }
+    .status-note-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    /* 月切り替え＆フィルター */
     .month-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 16px 6px;
+      padding: 10px 16px 6px;
     }
     .month-label { font-size: 1.15rem; font-weight: 700; }
 
-    /* 表示・非表示フィルターボタン群 */
     .filter-bar {
       display: flex;
       align-items: center;
@@ -97,9 +157,7 @@
       font-size: 0.74rem;
       font-weight: 700;
       cursor: pointer;
-      transition: opacity 0.15s, background 0.15s, border-color 0.15s;
     }
-    .filter-chip:active { transform: scale(0.96); }
     .filter-chip.off {
       opacity: 0.42;
       background: #f1f5f9;
@@ -116,9 +174,9 @@
       cursor: pointer;
       padding: 4px 6px;
     }
-
     .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
 
+    /* カレンダーグリッド */
     .calendar-wrap { padding: 0 10px; }
     .weekdays, .days-grid {
       display: grid;
@@ -136,7 +194,7 @@
     .weekday.sat { color: var(--sat); }
 
     .day-cell {
-      min-height: 76px;
+      min-height: 82px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -148,6 +206,10 @@
       overflow: hidden;
     }
     .day-cell.other-month { opacity: 0.42; background: #f1f5f9; }
+    .day-cell.couple-free {
+      background: #f0fdf4;
+      border-color: #86efac;
+    }
     .day-cell.selected { border: 2px solid var(--primary); background: #eff6ff; }
 
     .day-top {
@@ -174,15 +236,29 @@
     .day-weather {
       display: flex;
       align-items: center;
-      gap: 1px;
-      font-size: 0.56rem;
+      gap: 2px;
+      font-size: 0.54rem;
       line-height: 1;
       color: var(--muted);
       white-space: nowrap;
       overflow: hidden;
+      letter-spacing: -0.02em;
     }
-    .day-weather .w-icon { font-size: 0.72rem; }
+    .day-weather .w-icon { font-size: 0.68rem; }
     .day-weather .w-hi { color: #dc2626; font-weight: 700; }
+    .day-weather .w-lo { color: #2563eb; font-weight: 700; }
+
+    .free-badge {
+      font-size: 0.55rem;
+      font-weight: 700;
+      color: #15803d;
+      background: #dcfce7;
+      border-radius: 4px;
+      padding: 1px 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
 
     .holiday-name {
       font-size: 0.58rem;
@@ -224,9 +300,30 @@
       margin-bottom: 10px;
       padding-bottom: 8px;
       border-bottom: 1px solid var(--border);
+      gap: 8px;
     }
+    .selected-date-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .selected-date-title { font-weight: 700; font-size: 0.95rem; }
-
+    .selected-weather-pill {
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: #f1f5f9;
+      padding: 3px 8px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .free-banner {
+      background: #f0fdf4;
+      border: 1px solid #86efac;
+      color: #15803d;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
     .holiday-banner {
       background: #fef2f2;
       border: 1px solid #fecaca;
@@ -278,54 +375,46 @@
     .event-memo { font-size: 0.8rem; color: var(--muted); margin-top: 4px; white-space: pre-wrap; }
     .empty-msg { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 14px 0; }
 
-    /* カウントダウン・連絡事項エリア */
+    /* サブページ共通（行きたい／連絡事項） */
     .page-section {
       padding: 14px 12px;
       max-width: 640px;
       margin: 0 auto;
     }
-    .section-heading {
-      font-size: 1rem;
-      font-weight: 700;
-      margin: 0 0 10px;
-    }
-    .cd-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 14px;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .cd-days-box {
-      background: #eff6ff;
-      color: var(--primary);
-      border-radius: 10px;
-      padding: 8px 10px;
-      text-align: center;
-      min-width: 74px;
-      flex-shrink: 0;
-    }
-    .cd-days-num { font-size: 1.2rem; font-weight: 800; line-height: 1.1; }
-    .cd-days-label { font-size: 0.68rem; font-weight: 700; }
-
-    .note-add-box {
+    .box-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px;
       margin-bottom: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
     }
-    .note-add-row {
-      display: flex;
-      gap: 8px;
+    .section-heading { font-size: 0.98rem; font-weight: 700; margin: 0 0 10px; }
+
+    .ai-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .ai-result-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 8px;
     }
+
+    .wish-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .wish-left { display: flex; gap: 10px; flex: 1; min-width: 0; }
+    .wish-left input[type="checkbox"] { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; cursor: pointer; }
+    .wish-title.done { text-decoration: line-through; color: var(--muted); }
+
+    .note-add-row { display: flex; gap: 8px; margin-bottom: 8px; }
     .note-item {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -337,23 +426,9 @@
       justify-content: space-between;
       gap: 10px;
     }
-    .note-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex: 1;
-      min-width: 0;
-    }
-    .note-left input[type="checkbox"] {
-      width: 18px;
-      height: 18px;
-      flex-shrink: 0;
-      cursor: pointer;
-    }
-    .note-text.done {
-      text-decoration: line-through;
-      color: var(--muted);
-    }
+    .note-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+    .note-left input[type="checkbox"] { width: 18px; height: 18px; flex-shrink: 0; cursor: pointer; }
+    .note-text.done { text-decoration: line-through; color: var(--muted); }
     .cat-tag {
       font-size: 0.68rem;
       font-weight: 700;
@@ -372,7 +447,7 @@
       padding: 4px;
     }
 
-    /* フローティング追加ボタン */
+    /* FAB & ボトムナビ（3タブ） */
     .fab {
       position: fixed;
       right: 18px;
@@ -388,9 +463,6 @@
       cursor: pointer;
       z-index: 25;
     }
-    .fab:active { transform: scale(0.94); }
-
-    /* ボトムナビゲーション */
     .bottom-nav {
       position: fixed;
       left: 0;
@@ -445,10 +517,10 @@
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     input, select, textarea {
       width: 100%;
-      padding: 10px;
+      padding: 9px 10px;
       border: 1px solid var(--border);
       border-radius: 8px;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       font-family: inherit;
       background: #fff;
     }
@@ -461,23 +533,19 @@
       cursor: pointer;
     }
     .checkbox-label input { width: auto; }
-    .modal-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 16px;
-    }
+    .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
     .btn {
       flex: 1;
-      padding: 11px;
+      padding: 10px 12px;
       border-radius: 10px;
       border: none;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       font-weight: 700;
       cursor: pointer;
     }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-secondary { background: #e2e8f0; color: var(--text); }
-    .btn-danger { background: #fee2e2; color: #dc2626; flex: 0 0 auto; padding: 11px 14px; }
+    .btn-danger { background: #fee2e2; color: #dc2626; flex: 0 0 auto; padding: 10px 14px; }
 
     .lock-screen {
       position: fixed;
@@ -538,13 +606,24 @@
 
   <!-- タブ1: カレンダー -->
   <section id="tab-calendar" class="tab-view active">
+    <!-- ステータス・帰宅コール -->
+    <div class="status-card">
+      <div class="status-top">
+        <span id="latestStatusText" class="status-latest">📡 ステータス未送信</span>
+        <button type="button" class="btn-icon" onclick="openStatusBtnModal()">＋ ボタン追加</button>
+      </div>
+      <div id="statusBtnGrid" class="status-btn-grid"></div>
+      <div class="status-note-row">
+        <input type="text" id="statusNoteInput" placeholder="ひとこと添える（例：19:30頃着きそう）" style="padding:7px 10px;font-size:0.84rem;" />
+      </div>
+    </div>
+
     <div class="month-bar">
       <button class="btn-icon" onclick="changeMonth(-1)">◀ 前月</button>
       <div id="monthLabel" class="month-label"></div>
       <button class="btn-icon" onclick="changeMonth(1)">次月 ▶</button>
     </div>
 
-    <!-- 表示・非表示切り替えバー -->
     <div id="filterBar" class="filter-bar">
       <button type="button" class="filter-chip" data-who="me" onclick="toggleWhoFilter('me')">
         <i class="dot" style="background:var(--me)"></i>自分
@@ -579,29 +658,65 @@
 
     <div class="selected-section">
       <div class="selected-header">
-        <span id="selectedDateTitle" class="selected-date-title"></span>
+        <div class="selected-date-wrap">
+          <span id="selectedDateTitle" class="selected-date-title"></span>
+          <span id="selectedDateWeather" class="selected-weather-pill" style="display:none;"></span>
+        </div>
         <button class="btn-icon" onclick="openEventModal()">＋ この日に追加</button>
       </div>
       <div id="dayEventsList"></div>
     </div>
   </section>
 
-  <!-- タブ2: カウントダウン -->
-  <section id="tab-countdown" class="tab-view">
+  <!-- タブ2: 行きたい（ウィッシュリスト＆AIピックアップ） -->
+  <section id="tab-wishlist" class="tab-view">
     <div class="page-section">
-      <h2 class="section-heading">🎉 イベント カウントダウン</h2>
-      <p style="font-size:0.78rem;color:var(--muted);margin-top:-6px;margin-bottom:12px;">
-        予定追加・編集で「カウントダウンに表示する」にチェックを入れると表示されます。
-      </p>
-      <div id="countdownList"></div>
+      <!-- AIピックアップ -->
+      <div class="box-card">
+        <h2 class="section-heading">🎲 今日なに食べる？／どこ行く？ AIピックアップ</h2>
+        <div class="ai-row">
+          <input type="text" id="aiPref" value="茨城県" placeholder="都道府県" />
+          <input type="text" id="aiCity" value="土浦市" placeholder="市区町村（例：柏市、つくば市）" />
+        </div>
+        <div class="note-add-row">
+          <select id="aiScene">
+            <option value="ランチ">ランチ</option>
+            <option value="ディナー">ディナー</option>
+            <option value="フリー（お出かけ・カフェなど）">フリー</option>
+          </select>
+          <button type="button" class="btn btn-primary" onclick="runAiPick()">AIに聞く</button>
+        </div>
+        <div id="aiResults"></div>
+      </div>
+
+      <!-- ウィッシュリスト追加 -->
+      <div class="box-card">
+        <h2 class="section-heading">📍 ふたりで行きたい場所・やりたいこと</h2>
+        <div class="note-add-row">
+          <select id="wishCategory" style="max-width:110px;">
+            <option value="グルメ">グルメ</option>
+            <option value="お出かけ">お出かけ</option>
+            <option value="旅行">旅行</option>
+            <option value="やりたい">やりたい</option>
+          </select>
+          <input type="text" id="wishArea" placeholder="エリア（例：土浦、京都）" style="max-width:130px;" />
+        </div>
+        <div class="note-add-row">
+          <input type="text" id="wishTitle" placeholder="店名・スポット名・やりたいこと" />
+          <button type="button" class="btn btn-primary" onclick="addWishlistItem()">追加</button>
+        </div>
+        <input type="text" id="wishMemo" placeholder="メモやGoogleマップURL（任意）" style="font-size:0.84rem;" />
+      </div>
+
+      <div id="wishlistContainer"></div>
     </div>
   </section>
 
   <!-- タブ3: 連絡事項 -->
   <section id="tab-notes" class="tab-view">
     <div class="page-section">
-      <h2 class="section-heading">💬 連絡事項・共有メモ</h2>
-      <div class="note-add-box">
+      <div class="box-card">
+        <h2 class="section-heading">💬 連絡事項・共有メモ</h2>
         <div class="note-add-row">
           <select id="noteCategory" style="max-width:110px;">
             <option value="連絡">連絡</option>
@@ -610,7 +725,7 @@
           </select>
           <input type="text" id="noteInput" placeholder="連絡事項や買いたいものを入力..." />
         </div>
-        <button class="btn btn-primary" onclick="addNote()">追加する</button>
+        <button class="btn btn-primary" style="width:100%;" onclick="addNote()">追加する</button>
       </div>
       <div id="notesList"></div>
     </div>
@@ -623,9 +738,9 @@
       <span class="nav-icon">📅</span>
       <span>カレンダー</span>
     </button>
-    <button class="nav-btn" data-tab="countdown" onclick="switchTab('countdown')">
-      <span class="nav-icon">🎉</span>
-      <span>カウント</span>
+    <button class="nav-btn" data-tab="wishlist" onclick="switchTab('wishlist')">
+      <span class="nav-icon">📍</span>
+      <span>行きたい</span>
     </button>
     <button class="nav-btn" data-tab="notes" onclick="switchTab('notes')">
       <span class="nav-icon">💬</span>
@@ -675,13 +790,31 @@
       <div class="form-group">
         <label class="checkbox-label">
           <input type="checkbox" id="evtCountdown" />
-          カウントダウンに表示する（旅行・お出かけ・記念日など）
+          記念日・お出かけマークをつける
         </label>
       </div>
       <div class="modal-actions">
         <button type="button" id="btnDeleteEvt" class="btn btn-danger" style="display:none;" onclick="deleteCurrentEvent()">削除</button>
         <button type="button" class="btn btn-secondary" onclick="closeEventModal()">キャンセル</button>
         <button type="button" class="btn btn-primary" onclick="saveEvent()">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ステータスボタン 追加/編集/削除モーダル -->
+  <div id="statusBtnModal" class="modal-backdrop" onclick="closeStatusBtnModalOnBackdrop(event)">
+    <div class="modal">
+      <div id="statusBtnModalTitle" class="modal-title">ステータスボタンを追加</div>
+      <input type="hidden" id="stBtnId" />
+      <input type="hidden" id="stBtnOrder" />
+      <div class="form-group">
+        <label>ボタンの文言</label>
+        <input type="text" id="stBtnLabel" placeholder="例：帰るよ 🚃、お風呂沸いたよ 🛁" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btnDeleteStBtn" class="btn btn-danger" style="display:none;" onclick="deleteStatusButton()">削除</button>
+        <button type="button" class="btn btn-secondary" onclick="closeStatusBtnModal()">キャンセル</button>
+        <button type="button" class="btn btn-primary" onclick="saveStatusButton()">保存する</button>
       </div>
     </div>
   </div>
@@ -705,9 +838,16 @@
       kashima: true
     };
 
+    const DEFAULT_STATUS_BUTTONS = [
+      { id: 'btn_1', label: '帰るよ 🚃', sortOrder: 1 },
+      { id: 'btn_2', label: '晩ごはん要らない 🍻', sortOrder: 2 },
+      { id: 'btn_3', label: '遅くなります 💦先食べてて', sortOrder: 3 },
+      { id: 'btn_4', label: 'おつかれさま ☕', sortOrder: 4 }
+    ];
+
     const TAB_TITLES = {
       calendar: '📅 ふたりスケジュール',
-      countdown: '🎉 カウントダウン',
+      wishlist: '📍 行きたい・AI提案',
       notes: '💬 連絡事項'
     };
 
@@ -729,6 +869,10 @@
       visibleWho: loadSavedFilters(),
       events: [],
       lists: [],
+      statusButtons: [...DEFAULT_STATUS_BUTTONS],
+      latestStatus: null,
+      wishlist: [],
+      aiSuggestions: [],
       holidays: {},
       weatherByDate: {}
     };
@@ -744,7 +888,7 @@
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.classList.add('show');
-      setTimeout(() => el.classList.remove('show'), 2400);
+      setTimeout(() => el.classList.remove('show'), 2500);
     }
 
     function isWhoVisible(who) {
@@ -766,7 +910,6 @@
       updateFilterButtonsUI();
       renderCalendar();
       renderDayEvents();
-      renderCountdown();
       showToast(`${WHO_LABELS[who]}を${state.visibleWho[who] ? '表示' : '非表示'}にしました`);
     }
 
@@ -776,7 +919,6 @@
       updateFilterButtonsUI();
       renderCalendar();
       renderDayEvents();
-      renderCountdown();
       showToast('すべて表示にしました');
     }
 
@@ -792,12 +934,13 @@
       document.getElementById('headerTitle').textContent = TAB_TITLES[tabName] || '📅 ふたりスケジュール';
       document.getElementById('fabBtn').style.display = tabName === 'calendar' ? 'block' : 'none';
 
-      if (tabName === 'countdown') renderCountdown();
+      if (tabName === 'wishlist') renderWishlist();
       if (tabName === 'notes') renderNotes();
     }
 
     async function init() {
       updateFilterButtonsUI();
+      renderStatusUI();
       fetchHolidays();
       if (state.passcode) {
         document.getElementById('lockScreen').classList.add('hidden');
@@ -805,7 +948,7 @@
       } else {
         renderCalendar();
         renderDayEvents();
-        renderCountdown();
+        renderWishlist();
         renderNotes();
       }
     }
@@ -833,9 +976,15 @@
         if (data.status === 'ok') {
           state.events = data.events || [];
           state.lists = data.lists || [];
+          if (data.statusButtons && data.statusButtons.length > 0) {
+            state.statusButtons = data.statusButtons;
+          }
+          state.latestStatus = data.latestStatus || null;
+          state.wishlist = data.wishlist || [];
+          renderStatusUI();
           renderCalendar();
           renderDayEvents();
-          renderCountdown();
+          renderWishlist();
           renderNotes();
           if (data.location) {
             fetchWeather(data.location.lat, data.location.lon);
@@ -850,6 +999,159 @@
       return false;
     }
 
+    /* --- ステータス・帰宅コール --- */
+    function renderStatusUI() {
+      const latestEl = document.getElementById('latestStatusText');
+      if (state.latestStatus && state.latestStatus.label) {
+        const notePart = state.latestStatus.note ? `（${state.latestStatus.note}）` : '';
+        const timePart = state.latestStatus.updatedAt ? ` [${state.latestStatus.updatedAt.slice(5)}]` : '';
+        latestEl.textContent = `📡 ${state.latestStatus.label}${notePart}${timePart}`;
+      } else {
+        latestEl.textContent = '📡 ステータス未送信';
+      }
+
+      const grid = document.getElementById('statusBtnGrid');
+      grid.innerHTML = '';
+      state.statusButtons.forEach(btn => {
+        const wrap = document.createElement('div');
+        wrap.className = 'status-chip-wrap';
+
+        const sendBtn = document.createElement('button');
+        sendBtn.type = 'button';
+        sendBtn.className = 'status-send-btn';
+        sendBtn.textContent = btn.label;
+        sendBtn.onclick = () => sendStatus(btn.label);
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'status-edit-btn';
+        editBtn.textContent = '✎';
+        editBtn.title = '編集・削除';
+        editBtn.onclick = (e) => {
+          e.stopPropagation();
+          openStatusBtnModal(btn);
+        };
+
+        wrap.appendChild(sendBtn);
+        wrap.appendChild(editBtn);
+        grid.appendChild(wrap);
+      });
+    }
+
+    async function sendStatus(label) {
+      const noteInput = document.getElementById('statusNoteInput');
+      const note = noteInput.value.trim();
+      noteInput.value = '';
+
+      const now = new Date();
+      const stamp = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      state.latestStatus = { id: 'st_' + Date.now(), label, note, updatedAt: stamp };
+      renderStatusUI();
+      showToast(`「${label}」を送信しました`);
+
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'sendStatus',
+            passcode: state.passcode,
+            label,
+            note
+          })
+        });
+        const data = await res.json();
+        if (data.notified) {
+          showToast('LINE通知も送信しました！');
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function openStatusBtnModal(btn = null) {
+      const modal = document.getElementById('statusBtnModal');
+      if (btn) {
+        document.getElementById('statusBtnModalTitle').textContent = 'ステータスボタンを編集';
+        document.getElementById('stBtnId').value = btn.id;
+        document.getElementById('stBtnOrder').value = btn.sortOrder || 1;
+        document.getElementById('stBtnLabel').value = btn.label;
+        document.getElementById('btnDeleteStBtn').style.display = 'inline-block';
+      } else {
+        document.getElementById('statusBtnModalTitle').textContent = 'ステータスボタンを追加';
+        document.getElementById('stBtnId').value = '';
+        document.getElementById('stBtnOrder').value = state.statusButtons.length + 1;
+        document.getElementById('stBtnLabel').value = '';
+        document.getElementById('btnDeleteStBtn').style.display = 'none';
+      }
+      modal.classList.add('show');
+    }
+
+    function closeStatusBtnModal() {
+      document.getElementById('statusBtnModal').classList.remove('show');
+    }
+
+    function closeStatusBtnModalOnBackdrop(e) {
+      if (e.target.id === 'statusBtnModal') closeStatusBtnModal();
+    }
+
+    async function saveStatusButton() {
+      const label = document.getElementById('stBtnLabel').value.trim();
+      if (!label) {
+        showToast('ボタン文言を入力してください');
+        return;
+      }
+      const id = document.getElementById('stBtnId').value || ('btn_' + Date.now());
+      const sortOrder = Number(document.getElementById('stBtnOrder').value) || (state.statusButtons.length + 1);
+      const item = { id, label, sortOrder };
+
+      const idx = state.statusButtons.findIndex(x => x.id === id);
+      if (idx >= 0) state.statusButtons[idx] = item;
+      else state.statusButtons.push(item);
+
+      closeStatusBtnModal();
+      renderStatusUI();
+      showToast('ボタンを保存しました');
+
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveStatusButton',
+            passcode: state.passcode,
+            button: item
+          })
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function deleteStatusButton() {
+      const id = document.getElementById('stBtnId').value;
+      if (!id || !confirm('このステータスボタンを削除しますか？')) return;
+      state.statusButtons = state.statusButtons.filter(x => x.id !== id);
+      closeStatusBtnModal();
+      renderStatusUI();
+      showToast('ボタンを削除しました');
+
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'deleteStatusButton',
+            passcode: state.passcode,
+            id
+          })
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    /* --- 祝日＆天気 --- */
     async function fetchHolidays() {
       try {
         const res = await fetch('https://holidays-jp.github.io/api/v1/date.json');
@@ -889,11 +1191,13 @@
         });
         state.weatherByDate = map;
         renderCalendar();
+        renderDayEvents();
       } catch (e) {
         console.warn('天気API取得失敗', e);
       }
     }
 
+    /* --- カレンダー＆ふたりフリー判定 --- */
     function changeMonth(delta) {
       state.currentMonth += delta;
       if (state.currentMonth < 0) {
@@ -906,14 +1210,26 @@
       renderCalendar();
     }
 
+    function getAllEventsForDate(ymd) {
+      return state.events.filter(ev => {
+        const start = ev.date;
+        const end = ev.endDate || ev.date;
+        return ymd >= start && ymd <= end;
+      });
+    }
+
+    function isCoupleFreeDay(ymd, dateObj, holidayName) {
+      const dow = dateObj.getDay();
+      const isWeekendOrHoliday = dow === 0 || dow === 6 || !!holidayName;
+      if (!isWeekendOrHoliday) return false;
+      const dayEvs = getAllEventsForDate(ymd);
+      const hasMeOrWife = dayEvs.some(ev => ev.who === 'me' || ev.who === 'wife');
+      return !hasMeOrWife;
+    }
+
     function getEventsForDate(ymd) {
-      return state.events
-        .filter(ev => {
-          if (!isWhoVisible(ev.who)) return false;
-          const start = ev.date;
-          const end = ev.endDate || ev.date;
-          return ymd >= start && ymd <= end;
-        })
+      return getAllEventsForDate(ymd)
+        .filter(ev => isWhoVisible(ev.who))
         .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
     }
 
@@ -953,10 +1269,12 @@
       const holidayName = state.holidays[ymd] || '';
       const dayEvents = getEventsForDate(ymd);
       const w = state.weatherByDate[ymd];
+      const coupleFree = !isOtherMonth && isCoupleFreeDay(ymd, dateObj, holidayName);
 
       const cell = document.createElement('div');
       cell.className = 'day-cell';
       if (isOtherMonth) cell.classList.add('other-month');
+      if (coupleFree) cell.classList.add('couple-free');
       if (ymd === todayStr) cell.classList.add('today');
       if (ymd === state.selectedDate) cell.classList.add('selected');
 
@@ -965,7 +1283,7 @@
       else if (dow === 6) numClass.push('sat');
 
       const weatherHtml = w
-        ? `<div class="day-weather" title="最高${w.max}° / 最低${w.min}°"><span class="w-icon">${w.icon}</span><span class="w-hi">${w.max}°</span></div>`
+        ? `<div class="day-weather" title="最高${w.max}° / 最低${w.min}°"><span class="w-icon">${w.icon}</span><span class="w-hi">${w.max}°</span>/<span class="w-lo">${w.min}°</span></div>`
         : '';
 
       let html = `
@@ -975,6 +1293,9 @@
         </div>
       `;
 
+      if (coupleFree) {
+        html += `<div class="free-badge">✨ ふたり休み</div>`;
+      }
       if (holidayName) {
         html += `<div class="holiday-name">${escapeHtml(holidayName)}</div>`;
       }
@@ -1005,15 +1326,28 @@
       const [y, m, d] = ymd.split('-').map(Number);
       const dt = new Date(y, m - 1, d);
       const wNames = ['日', '月', '火', '水', '木', '金', '土'];
-      const holidayName = state.holidays[ymd];
+      const holidayName = state.holidays[ymd] || '';
+      const w = state.weatherByDate[ymd];
+      const coupleFree = isCoupleFreeDay(ymd, dt, holidayName);
 
       document.getElementById('selectedDateTitle').textContent =
         `${m}月${d}日（${wNames[dt.getDay()]}）`;
+
+      const weatherPill = document.getElementById('selectedDateWeather');
+      if (w) {
+        weatherPill.style.display = 'inline-flex';
+        weatherPill.innerHTML = `${w.icon} <span style="color:#dc2626;">最高${w.max}°</span> / <span style="color:#2563eb;">最低${w.min}°</span>`;
+      } else {
+        weatherPill.style.display = 'none';
+      }
 
       const listEl = document.getElementById('dayEventsList');
       const dayEvents = getEventsForDate(ymd);
 
       let html = '';
+      if (coupleFree) {
+        html += `<div class="free-banner">✨ この日はふたりとも予定なしの空き時間です！</div>`;
+      }
       if (holidayName) {
         html += `<div class="holiday-banner">🎌 祝日：${escapeHtml(holidayName)}</div>`;
       }
@@ -1038,7 +1372,6 @@
             <span class="badge who-${who}">${whoText}</span>
             <span>${ev.time ? ev.time : '終日'}</span>
             <span>・${sourceBadge}</span>
-            ${ev.isCountdown ? '<span>・🎉カウントダウン</span>' : ''}
           </div>
           <div class="event-title">${escapeHtml(ev.title)}</div>
           ${ev.memo ? `<div class="event-memo">${escapeHtml(ev.memo)}</div>` : ''}
@@ -1053,58 +1386,199 @@
       });
     }
 
-    function renderCountdown() {
-      const el = document.getElementById('countdownList');
-      const now = new Date();
-      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-
-      const targets = state.events
-        .filter(ev => ev.isCountdown && ev.date && isWhoVisible(ev.who))
-        .map(ev => {
-          const [y, m, d] = ev.date.split('-').map(Number);
-          const targetMidnight = new Date(y, m - 1, d).getTime();
-          const diffDays = Math.round((targetMidnight - todayMidnight) / (1000 * 60 * 60 * 24));
-          return { ...ev, diffDays };
-        })
-        .filter(ev => ev.diffDays >= 0)
-        .sort((a, b) => a.diffDays - b.diffDays);
-
-      if (targets.length === 0) {
-        el.innerHTML = `<div class="empty-msg">カウントダウン対象の予定はありません</div>`;
+    /* --- AIピックアップ＆ウィッシュリスト --- */
+    async function runAiPick() {
+      const prefecture = document.getElementById('aiPref').value.trim();
+      const city = document.getElementById('aiCity').value.trim();
+      const scene = document.getElementById('aiScene').value;
+      if (!prefecture && !city) {
+        showToast('都道府県または市区町村を入力してください');
         return;
       }
 
-      el.innerHTML = '';
-      targets.forEach(ev => {
-        const card = document.createElement('div');
-        card.className = 'cd-card';
-        const daysText = ev.diffDays === 0 ? '当日' : `${ev.diffDays}`;
-        const labelText = ev.diffDays === 0 ? '🎉 TODAY' : '日後';
+      const resBox = document.getElementById('aiResults');
+      resBox.innerHTML = `<div class="empty-msg">AIが候補を考えています...</div>`;
 
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'aiPick',
+            passcode: state.passcode,
+            prefecture,
+            city,
+            scene
+          })
+        });
+        const data = await res.json();
+        if (data.status !== 'ok') {
+          resBox.innerHTML = `<div class="empty-msg">${escapeHtml(data.message || '取得できませんでした')}</div>`;
+          return;
+        }
+        state.aiSuggestions = data.suggestions || [];
+        renderAiSuggestions(scene);
+      } catch (e) {
+        console.error(e);
+        resBox.innerHTML = `<div class="empty-msg">通信エラーが発生しました</div>`;
+      }
+    }
+
+    function renderAiSuggestions(scene) {
+      const resBox = document.getElementById('aiResults');
+      if (!state.aiSuggestions || state.aiSuggestions.length === 0) {
+        resBox.innerHTML = `<div class="empty-msg">候補が見つかりませんでした</div>`;
+        return;
+      }
+      const cat = scene.includes('ランチ') || scene.includes('ディナー') ? 'グルメ' : 'お出かけ';
+      resBox.innerHTML = '';
+      state.aiSuggestions.forEach((s, i) => {
+        const mapUrl = s.mapQuery
+          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.mapQuery)}`
+          : '';
+        const card = document.createElement('div');
+        card.className = 'ai-result-card';
         card.innerHTML = `
-          <div>
-            <div style="font-size:0.78rem;color:var(--muted);">${escapeHtml(ev.date)}</div>
-            <div style="font-size:1rem;font-weight:700;margin-top:2px;">${escapeHtml(ev.title)}</div>
-            ${ev.memo ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:3px;">${escapeHtml(ev.memo)}</div>` : ''}
-          </div>
-          <div class="cd-days-box">
-            <div class="cd-days-num">${daysText}</div>
-            <div class="cd-days-label">${labelText}</div>
+          <div style="font-weight:700;font-size:0.92rem;">${escapeHtml(s.title || '')} <span style="font-size:0.75rem;color:var(--muted);font-weight:400;">(${escapeHtml(s.area || '')})</span></div>
+          <div style="font-size:0.8rem;color:#334155;margin-top:4px;">${escapeHtml(s.reason || '')}</div>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-icon" onclick="saveWishlistFromAi(${i}, '${cat}')">＋ 行きたいに追加</button>
+            ${mapUrl ? `<a href="${mapUrl}" target="_blank" rel="noopener" class="btn-icon" style="text-decoration:none;">🗺️ マップで見る</a>` : ''}
           </div>
         `;
-        el.appendChild(card);
+        resBox.appendChild(card);
       });
     }
 
+    async function saveWishlistFromAi(index, category) {
+      const s = state.aiSuggestions[index];
+      if (!s) return;
+      const mapUrl = s.mapQuery
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.mapQuery)}`
+        : '';
+      const newItem = {
+        id: 'wsh_' + Date.now(),
+        category,
+        area: s.area || '',
+        title: s.title || '',
+        mapUrl,
+        memo: s.reason || '',
+        done: false
+      };
+      state.wishlist.unshift(newItem);
+      renderWishlist();
+      showToast('行きたいリストに追加しました');
+      await postWishlist(newItem);
+    }
+
+    async function addWishlistItem() {
+      const titleInput = document.getElementById('wishTitle');
+      const areaInput = document.getElementById('wishArea');
+      const memoInput = document.getElementById('wishMemo');
+      const category = document.getElementById('wishCategory').value;
+
+      const title = titleInput.value.trim();
+      if (!title) return;
+
+      const rawMemo = memoInput.value.trim();
+      const isUrl = /^https?:\/\//i.test(rawMemo);
+
+      const newItem = {
+        id: 'wsh_' + Date.now(),
+        category,
+        area: areaInput.value.trim(),
+        title,
+        mapUrl: isUrl ? rawMemo : '',
+        memo: isUrl ? '' : rawMemo,
+        done: false
+      };
+
+      titleInput.value = '';
+      areaInput.value = '';
+      memoInput.value = '';
+
+      state.wishlist.unshift(newItem);
+      renderWishlist();
+      showToast('追加しました');
+      await postWishlist(newItem);
+    }
+
+    async function toggleWishlistDone(id, done) {
+      const target = state.wishlist.find(x => x.id === id);
+      if (!target) return;
+      target.done = done;
+      renderWishlist();
+      await postWishlist(target);
+    }
+
+    async function deleteWishlistItem(id) {
+      state.wishlist = state.wishlist.filter(x => x.id !== id);
+      renderWishlist();
+      showToast('削除しました');
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'deleteWishlist', passcode: state.passcode, id })
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function postWishlist(item) {
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveWishlist', passcode: state.passcode, item })
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderWishlist() {
+      const el = document.getElementById('wishlistContainer');
+      const items = state.wishlist || [];
+      if (items.length === 0) {
+        el.innerHTML = `<div class="empty-msg">行きたい場所・やりたいことはまだありません</div>`;
+        return;
+      }
+      el.innerHTML = '';
+      items.forEach(w => {
+        const row = document.createElement('div');
+        row.className = 'wish-item';
+        const mapLink = w.mapUrl
+          ? `<a href="${escapeAttr(w.mapUrl)}" target="_blank" rel="noopener" style="font-size:0.74rem;color:var(--primary);text-decoration:none;font-weight:700;">🗺️ 地図</a>`
+          : '';
+        row.innerHTML = `
+          <div class="wish-left">
+            <input type="checkbox" ${w.done ? 'checked' : ''} onchange="toggleWishlistDone('${w.id}', this.checked)" />
+            <div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="cat-tag">${escapeHtml(w.category || 'グルメ')}</span>
+                ${w.area ? `<span style="font-size:0.74rem;color:var(--muted);">${escapeHtml(w.area)}</span>` : ''}
+                ${mapLink}
+              </div>
+              <div class="wish-title ${w.done ? 'done' : ''}" style="font-weight:700;font-size:0.92rem;margin-top:3px;">${escapeHtml(w.title)}</div>
+              ${w.memo ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:2px;">${escapeHtml(w.memo)}</div>` : ''}
+            </div>
+          </div>
+          <button class="btn-del-small" onclick="deleteWishlistItem('${w.id}')" title="削除">✕</button>
+        `;
+        el.appendChild(row);
+      });
+    }
+
+    /* --- 連絡事項 --- */
     function renderNotes() {
       const el = document.getElementById('notesList');
       const items = state.lists || [];
-
       if (items.length === 0) {
         el.innerHTML = `<div class="empty-msg">連絡事項はまだありません</div>`;
         return;
       }
-
       el.innerHTML = '';
       items.forEach(item => {
         const row = document.createElement('div');
@@ -1130,8 +1604,8 @@
       const newItem = {
         id: 'lst_' + Date.now(),
         eventId: 'general',
-        category: category,
-        text: text,
+        category,
+        text,
         checked: false
       };
 
@@ -1144,16 +1618,10 @@
         await fetch(GAS_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'saveList',
-            passcode: state.passcode,
-            item: newItem
-          })
+          body: JSON.stringify({ action: 'saveList', passcode: state.passcode, item: newItem })
         });
-        await loadAllData(false);
       } catch (e) {
         console.error(e);
-        showToast('同期に失敗しました');
       }
     }
 
@@ -1167,11 +1635,7 @@
         await fetch(GAS_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'saveList',
-            passcode: state.passcode,
-            item: target
-          })
+          body: JSON.stringify({ action: 'saveList', passcode: state.passcode, item: target })
         });
       } catch (e) {
         console.error(e);
@@ -1187,17 +1651,14 @@
         await fetch(GAS_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'deleteList',
-            passcode: state.passcode,
-            id: id
-          })
+          body: JSON.stringify({ action: 'deleteList', passcode: state.passcode, id })
         });
       } catch (e) {
         console.error(e);
       }
     }
 
+    /* --- 予定モーダル --- */
     function openEventModal(ev = null) {
       const modal = document.getElementById('eventModal');
       if (ev) {
@@ -1244,11 +1705,11 @@
 
       const payloadEvent = {
         id: document.getElementById('evtId').value || ('evt_' + Date.now()),
-        date: date,
+        date,
         endDate: document.getElementById('evtEndDate').value || date,
         time: document.getElementById('evtTime').value,
         who: document.getElementById('evtWho').value,
-        title: title,
+        title,
         memo: document.getElementById('evtMemo').value,
         isCountdown: document.getElementById('evtCountdown').checked
       };
@@ -1260,11 +1721,7 @@
         await fetch(GAS_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'saveEvent',
-            passcode: state.passcode,
-            event: payloadEvent
-          })
+          body: JSON.stringify({ action: 'saveEvent', passcode: state.passcode, event: payloadEvent })
         });
         await loadAllData(false);
         showToast('予定を保存しました');
@@ -1285,11 +1742,7 @@
         await fetch(GAS_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'deleteEvent',
-            passcode: state.passcode,
-            id: id
-          })
+          body: JSON.stringify({ action: 'deleteEvent', passcode: state.passcode, id })
         });
         await loadAllData(false);
         showToast('予定を削除しました');
@@ -1305,6 +1758,10 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
     }
 
     init();
