@@ -1440,20 +1440,11 @@
     function isCoupleFreeDay(ymd, dateObj, holidayName) {
       const dayEvs = getAllEventsForDate(ymd);
 
-      // パターンA：妻の「休み」予定 ＋ 自分(me)または仕事(work)の「休み」予定が両方ある日
+      // 妻の「休み」予定 ＋ 自分(me)または仕事(work)の「休み」予定が両方ある日だけ対象
       const wifeOff = dayEvs.some(ev => ev.who === 'wife' && isHolidayTitle_(ev.title));
       const meOrWorkOff = dayEvs.some(ev => (ev.who === 'me' || ev.who === 'work') && isHolidayTitle_(ev.title));
-      if (wifeOff && meOrWorkOff) return true;
 
-      // パターンB：土日祝で、どちらにも仕事・個人予定が入っていない日
-      const dow = dateObj.getDay();
-      const isWeekendOrHoliday = dow === 0 || dow === 6 || !!holidayName;
-      if (!isWeekendOrHoliday) return false;
-
-      const hasBusyEvent = dayEvs.some(ev =>
-        (ev.who === 'me' || ev.who === 'wife' || ev.who === 'work') && !isHolidayTitle_(ev.title)
-      );
-      return !hasBusyEvent;
+      return wifeOff && meOrWorkOff;
     }
 
     function getEventsForDate(ymd) {
