@@ -207,8 +207,16 @@
     }
     .day-cell.other-month { opacity: 0.42; background: #f1f5f9; }
     .day-cell.couple-free {
-      background: #f0fdf4;
-      border-color: #86efac;
+    background: #dcfce7;
+      border: 2px solid #22c55e;
+    }
+    .day-cell.selected {
+      border: 2px solid var(--primary);
+      background: #eff6ff;
+    }
+    .day-cell.couple-free.selected {
+      background: #bbf7d0;
+      border: 2px solid #16a34a;
     }
     .day-cell.selected { border: 2px solid var(--primary); background: #eff6ff; }
 
@@ -1424,13 +1432,28 @@
       });
     }
 
+    function isHolidayTitle_(title) {
+      const t = String(title || '');
+      return t.includes('休み') || t.includes('有給') || t.includes('公休') || t.includes('休暇');
+    }
+
     function isCoupleFreeDay(ymd, dateObj, holidayName) {
+      const dayEvs = getAllEventsForDate(ymd);
+
+      // パターンA：妻の「休み」予定 ＋ 自分(me)または仕事(work)の「休み」予定が両方ある日
+      const wifeOff = dayEvs.some(ev => ev.who === 'wife' && isHolidayTitle_(ev.title));
+      const meOrWorkOff = dayEvs.some(ev => (ev.who === 'me' || ev.who === 'work') && isHolidayTitle_(ev.title));
+      if (wifeOff && meOrWorkOff) return true;
+
+      // パターンB：土日祝で、どちらにも仕事・個人予定が入っていない日
       const dow = dateObj.getDay();
       const isWeekendOrHoliday = dow === 0 || dow === 6 || !!holidayName;
       if (!isWeekendOrHoliday) return false;
-      const dayEvs = getAllEventsForDate(ymd);
-      const hasMeOrWife = dayEvs.some(ev => ev.who === 'me' || ev.who === 'wife');
-      return !hasMeOrWife;
+
+      const hasBusyEvent = dayEvs.some(ev =>
+        (ev.who === 'me' || ev.who === 'wife' || ev.who === 'work') && !isHolidayTitle_(ev.title)
+      );
+      return !hasBusyEvent;
     }
 
     function getEventsForDate(ymd) {
@@ -1552,7 +1575,7 @@
 
       let html = '';
       if (coupleFree) {
-        html += `<div class="free-banner">✨ この日はふたりとも予定なしの空き時間です！</div>`;
+        html += `<div class="free-banner">🎉 ふたりともお休みの日です！</div>`;
       }
       if (holidayName) {
         html += `<div class="holiday-banner">🎌 祝日：${escapeHtml(holidayName)}</div>`;
