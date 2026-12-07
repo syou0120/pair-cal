@@ -207,18 +207,14 @@
     }
     .day-cell.other-month { opacity: 0.42; background: #f1f5f9; }
     .day-cell.couple-free {
-    background: #dcfce7;
+      background: #dcfce7;
       border: 2px solid #22c55e;
     }
-    .day-cell.selected {
-      border: 2px solid var(--primary);
-      background: #eff6ff;
-    }
+    .day-cell.selected { border: 2px solid var(--primary); background: #eff6ff; }
     .day-cell.couple-free.selected {
       background: #bbf7d0;
       border: 2px solid #16a34a;
     }
-    .day-cell.selected { border: 2px solid var(--primary); background: #eff6ff; }
 
     .day-top {
       display: flex;
@@ -260,7 +256,7 @@
       font-size: 0.55rem;
       font-weight: 700;
       color: #15803d;
-      background: #dcfce7;
+      background: #bbf7d0;
       border-radius: 4px;
       padding: 1px 3px;
       white-space: nowrap;
@@ -383,7 +379,7 @@
     .event-memo { font-size: 0.8rem; color: var(--muted); margin-top: 4px; white-space: pre-wrap; }
     .empty-msg { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 14px 0; }
 
-    /* サブページ共通（行きたい／連絡事項） */
+    /* サブページ共通（行きたい／ごはん／連絡事項） */
     .page-section {
       padding: 14px 12px;
       max-width: 640px;
@@ -397,6 +393,33 @@
       margin-bottom: 14px;
     }
     .section-heading { font-size: 0.98rem; font-weight: 700; margin: 0 0 10px; }
+
+    /* ごはんタブ（献立カード） */
+    .dinner-card {
+      background: var(--surface);
+      border: 1px solid #fed7aa;
+      border-left: 4px solid #f97316;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .dinner-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-size: 0.86rem;
+    }
+    .dinner-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .tag-main { background: #ffedd5; color: #c2410c; }
+    .tag-side { background: #dcfce7; color: #15803d; }
+    .tag-soup { background: #e0f2fe; color: #0369a1; }
 
     /* 行きたい／行った場所 サブタブ */
     .subtab-bar {
@@ -545,7 +568,7 @@
       padding: 4px;
     }
 
-    /* FAB & ボトムナビ（3タブ） */
+    /* FAB & ボトムナビ（4タブ） */
     .fab {
       position: fixed;
       right: 18px;
@@ -569,7 +592,7 @@
       background: var(--surface);
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       padding-bottom: var(--safe-bottom);
       z-index: 30;
     }
@@ -768,7 +791,6 @@
   <!-- タブ2: 行きたい／行った場所（思い出） -->
   <section id="tab-wishlist" class="tab-view">
     <div class="page-section">
-      <!-- サブタブ切り替え -->
       <div class="subtab-bar">
         <button type="button" id="subtabWantBtn" class="subtab-btn active" onclick="switchWishSubtab('want')">
           <span>📍 行きたい場所</span>
@@ -845,7 +867,39 @@
     </div>
   </section>
 
-  <!-- タブ3: 連絡事項 -->
+  <!-- タブ3: 今夜の晩御飯（ごはんタブ） -->
+  <section id="tab-dinner" class="tab-view">
+    <div class="page-section">
+      <div class="box-card">
+        <h2 class="section-heading">🍳 今夜の晩御飯・献立ランダムAI</h2>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>気分・ジャンル</label>
+          <select id="dinnerMood">
+            <option value="おまかせ">🎲 おまかせ（ランダムで3案）</option>
+            <option value="和食・さっぱり">🐟 和食・さっぱり系</option>
+            <option value="洋食・こってり">🍖 洋食・がっつり系</option>
+            <option value="中華・スタミナ">🥟 中華・スタミナ系</option>
+            <option value="鍋・スープ・温かいもの">🍲 鍋・スープ・温かいもの</option>
+            <option value="時短・15分で作れる簡単メニュー">⚡ 時短・簡単メニュー</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label>使いたい食材・リクエスト（任意）</label>
+          <input type="text" id="dinnerIngredients" placeholder="例：豚こま肉、キャベツ、寒いから温かいもの" />
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-primary" onclick="runDinnerPick(false)">🎲 今夜の献立を決める</button>
+          <button type="button" id="btnRefreshDinner" class="btn btn-secondary" style="display:none;" onclick="runDinnerPick(true)">🔄 別の献立にする</button>
+        </div>
+      </div>
+
+      <div id="dinnerResults">
+        <div class="empty-msg">ボタンを押すと、主菜・副菜・汁物の献立をランダムで3パターン提案します！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- タブ4: 連絡事項 -->
   <section id="tab-notes" class="tab-view">
     <div class="page-section">
       <div class="box-card">
@@ -874,6 +928,10 @@
     <button class="nav-btn" data-tab="wishlist" onclick="switchTab('wishlist')">
       <span class="nav-icon">📍</span>
       <span>行きたい</span>
+    </button>
+    <button class="nav-btn" data-tab="dinner" onclick="switchTab('dinner')">
+      <span class="nav-icon">🍳</span>
+      <span>ごはん</span>
     </button>
     <button class="nav-btn" data-tab="notes" onclick="switchTab('notes')">
       <span class="nav-icon">💬</span>
@@ -1013,6 +1071,7 @@
     const TAB_TITLES = {
       calendar: '📅 ふたりスケジュール',
       wishlist: '📍 行きたい・行った場所',
+      dinner: '🍳 今夜の晩御飯',
       notes: '💬 連絡事項'
     };
 
@@ -1039,6 +1098,7 @@
       latestStatus: null,
       wishlist: [],
       aiSuggestions: [],
+      dinnerSuggestions: [],
       holidays: {},
       weatherByDate: {}
     };
@@ -1411,7 +1471,7 @@
       }
     }
 
-    /* --- カレンダー＆ふたりフリー判定 --- */
+    /* --- カレンダー＆ふたり休み判定 --- */
     function changeMonth(delta) {
       state.currentMonth += delta;
       if (state.currentMonth < 0) {
@@ -1437,13 +1497,10 @@
       return t.includes('休み') || t.includes('有給') || t.includes('公休') || t.includes('休暇');
     }
 
-    function isCoupleFreeDay(ymd, dateObj, holidayName) {
+    function isCoupleFreeDay(ymd) {
       const dayEvs = getAllEventsForDate(ymd);
-
-      // 妻の「休み」予定 ＋ 自分(me)または仕事(work)の「休み」予定が両方ある日だけ対象
       const wifeOff = dayEvs.some(ev => ev.who === 'wife' && isHolidayTitle_(ev.title));
       const meOrWorkOff = dayEvs.some(ev => (ev.who === 'me' || ev.who === 'work') && isHolidayTitle_(ev.title));
-
       return wifeOff && meOrWorkOff;
     }
 
@@ -1489,7 +1546,7 @@
       const holidayName = state.holidays[ymd] || '';
       const dayEvents = getEventsForDate(ymd);
       const w = state.weatherByDate[ymd];
-      const coupleFree = !isOtherMonth && isCoupleFreeDay(ymd, dateObj, holidayName);
+      const coupleFree = !isOtherMonth && isCoupleFreeDay(ymd);
 
       const cell = document.createElement('div');
       cell.className = 'day-cell';
@@ -1548,7 +1605,7 @@
       const wNames = ['日', '月', '火', '水', '木', '金', '土'];
       const holidayName = state.holidays[ymd] || '';
       const w = state.weatherByDate[ymd];
-      const coupleFree = isCoupleFreeDay(ymd, dt, holidayName);
+      const coupleFree = isCoupleFreeDay(ymd);
 
       document.getElementById('selectedDateTitle').textContent =
         `${m}月${d}日（${wNames[dt.getDay()]}）`;
@@ -1604,6 +1661,126 @@
         }
         listEl.appendChild(card);
       });
+    }
+
+    /* --- 今夜の晩御飯・献立AI --- */
+    async function runDinnerPick(isRefresh = false) {
+      const mood = document.getElementById('dinnerMood').value;
+      const ingredients = document.getElementById('dinnerIngredients').value.trim();
+
+      const excludeMenus = isRefresh
+        ? (state.dinnerSuggestions || []).map(m => m.main).filter(Boolean)
+        : [];
+
+      const resBox = document.getElementById('dinnerResults');
+      resBox.innerHTML = `<div class="empty-msg">${isRefresh ? '別の献立を考えています...' : '今夜の献立を考えています...'}</div>`;
+
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'dinnerPick',
+            passcode: state.passcode,
+            mood,
+            ingredients,
+            excludeMenus
+          })
+        });
+        const data = await res.json();
+        if (data.status !== 'ok') {
+          resBox.innerHTML = `<div class="empty-msg">${escapeHtml(data.message || '取得できませんでした')}</div>`;
+          return;
+        }
+        state.dinnerSuggestions = data.menus || [];
+        document.getElementById('btnRefreshDinner').style.display =
+          state.dinnerSuggestions.length > 0 ? 'inline-block' : 'none';
+        renderDinnerSuggestions();
+      } catch (e) {
+        console.error(e);
+        resBox.innerHTML = `<div class="empty-msg">通信エラーが発生しました</div>`;
+      }
+    }
+
+    function renderDinnerSuggestions() {
+      const resBox = document.getElementById('dinnerResults');
+      if (!state.dinnerSuggestions || state.dinnerSuggestions.length === 0) {
+        resBox.innerHTML = `<div class="empty-msg">献立が見つかりませんでした</div>`;
+        return;
+      }
+
+      resBox.innerHTML = '';
+      state.dinnerSuggestions.forEach((m, idx) => {
+        const card = document.createElement('div');
+        card.className = 'dinner-card';
+        card.innerHTML = `
+          <div style="font-size:0.74rem;font-weight:700;color:#ea580c;margin-bottom:6px;">🍽️ 献立プラン ${idx + 1}</div>
+          <div class="dinner-row"><span class="dinner-tag tag-main">主菜</span><strong>${escapeHtml(m.main || '')}</strong></div>
+          <div class="dinner-row"><span class="dinner-tag tag-side">副菜</span><span>${escapeHtml(m.side || '')}</span></div>
+          <div class="dinner-row"><span class="dinner-tag tag-soup">汁物</span><span>${escapeHtml(m.soup || '')}</span></div>
+          ${m.point ? `<div style="font-size:0.78rem;color:#475569;margin-top:6px;">💡 ${escapeHtml(m.point)}</div>` : ''}
+          ${m.shopping ? `<div style="font-size:0.74rem;color:var(--muted);margin-top:4px;">材料目安：${escapeHtml(m.shopping)}</div>` : ''}
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <button type="button" class="btn-icon" onclick="addDinnerToShopping(${idx})">🛒 買い物リストに追加</button>
+            <button type="button" class="btn-icon" onclick="addDinnerToCalendar(${idx})">📅 今日の予定にメモ</button>
+          </div>
+        `;
+        resBox.appendChild(card);
+      });
+    }
+
+    async function addDinnerToShopping(index) {
+      const m = state.dinnerSuggestions[index];
+      if (!m) return;
+      const text = `【晩御飯】${m.main}${m.shopping ? `（${m.shopping}）` : ''}`;
+      const newItem = {
+        id: 'lst_' + Date.now(),
+        eventId: 'general',
+        category: '買い物',
+        text,
+        checked: false
+      };
+      state.lists.unshift(newItem);
+      showToast('「連絡事項＞買い物」に追加しました！');
+
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveList', passcode: state.passcode, item: newItem })
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function addDinnerToCalendar(index) {
+      const m = state.dinnerSuggestions[index];
+      if (!m) return;
+      const todayStr = toYMD(new Date());
+      const payloadEvent = {
+        id: 'evt_' + Date.now(),
+        date: todayStr,
+        endDate: todayStr,
+        time: '',
+        who: 'pair',
+        title: `晩御飯：${m.main}`,
+        memo: `副菜：${m.side || ''} / 汁物：${m.soup || ''}`,
+        isCountdown: false
+      };
+      showToast('今日のカレンダーに登録中...');
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveEvent', passcode: state.passcode, event: payloadEvent })
+        });
+        await loadAllData(false);
+        showToast('今日の予定に晩御飯を追加しました！');
+      } catch (e) {
+        console.error(e);
+        showToast('登録に失敗しました');
+      }
     }
 
     /* --- AIピックアップ＆ウィッシュリスト＆行った場所 --- */
@@ -1862,7 +2039,6 @@
       document.getElementById('wantCountBadge').textContent = wantItems.length;
       document.getElementById('visitedCountBadge').textContent = visitedItems.length;
 
-      // 1. 行きたい場所リスト
       const wantEl = document.getElementById('wishlistContainer');
       if (wantItems.length === 0) {
         wantEl.innerHTML = `<div class="empty-msg">行きたい場所・やりたいことはまだありません</div>`;
@@ -1896,7 +2072,6 @@
         });
       }
 
-      // 2. 行った場所（思い出）リスト
       const visEl = document.getElementById('visitedContainer');
       if (visitedItems.length === 0) {
         visEl.innerHTML = `<div class="empty-msg">まだ「行った場所」はありません。行きたい場所から選んで思い出を残しましょう！</div>`;
