@@ -402,13 +402,35 @@
       padding: 10px;
       margin-bottom: 10px;
     }
+    .map-import-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
     .map-import-label {
       font-size: 0.78rem;
       font-weight: 700;
       color: #0369a1;
-      margin-bottom: 6px;
-      display: block;
     }
+    .btn-open-gmap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #ffffff;
+      border: 1px solid #7dd3fc;
+      color: #0369a1;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-open-gmap:active { background: #e0f2fe; }
 
     /* ごはんタブ（献立カード） */
     .dinner-card {
@@ -854,9 +876,12 @@
         <div class="box-card">
           <h2 class="section-heading">📍 ふたりで行きたい場所・やりたいこと</h2>
 
-          <!-- GoogleマップURL・共有テキスト取込 -->
+          <!-- GoogleマップURL・共有テキスト取込 + Googleマップショートカット -->
           <div class="map-import-box">
-            <label class="map-import-label">🗺️ GoogleマップのURL・共有リンクから自動入力</label>
+            <div class="map-import-head">
+              <label class="map-import-label" for="mapShareInput">🗺️ GoogleマップのURL・共有リンクから自動入力</label>
+              <a href="https://maps.google.com/" target="_blank" rel="noopener" class="btn-open-gmap">↗ Googleマップを開く</a>
+            </div>
             <div class="note-add-row" style="margin-bottom:0;">
               <input type="text" id="mapShareInput" placeholder="GoogleマップのURLを貼り付け（共有から開くと自動入力）" style="font-size:0.84rem;" />
               <button type="button" id="btnParseMap" class="btn-icon" style="white-space:nowrap;background:#0284c7;color:#fff;" onclick="parseMapUrlInput()">読込</button>
@@ -1237,9 +1262,6 @@
       }
     }
 
-    /**
-     * PWA共有ターゲット（Googleマップ等から開かれたとき）のパラメータ処理
-     */
     function consumeShareTargetParams() {
       const params = new URLSearchParams(window.location.search);
       const title = (params.get('title') || '').trim();
@@ -1249,7 +1271,6 @@
 
       if (!combined) return false;
 
-      // URLを消して再読み込み時の重複発火を防ぐ
       window.history.replaceState({}, document.title, window.location.pathname);
       switchTab('wishlist');
       switchWishSubtab('want');
