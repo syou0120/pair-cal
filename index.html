@@ -583,6 +583,63 @@
       white-space: pre-wrap;
     }
 
+    /* 思い出写真サムネイル＆拡大モーダル */
+    .memory-photo-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .memory-photo-thumb {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      cursor: pointer;
+    }
+    .memory-photo-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .memory-photo-del {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.72);
+      color: #fff;
+      border: none;
+      font-size: 12px;
+      line-height: 20px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .photo-lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.92);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 120;
+      padding: 16px;
+    }
+    .photo-lightbox.open {
+      display: flex;
+    }
+    .photo-lightbox img {
+      max-width: 100%;
+      max-height: 88vh;
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
     .note-add-row { display: flex; gap: 8px; margin-bottom: 8px; }
     .note-item {
       background: var(--surface);
@@ -768,6 +825,10 @@
 
   <div id="toast" class="toast"></div>
 
+  <div id="photoLightbox" class="photo-lightbox" onclick="closePhotoLightbox()">
+    <img id="photoLightboxImg" src="" alt="思い出写真" />
+  </div>
+
   <header>
     <div id="headerTitle" class="header-title">📅 ふたりスケジュール</div>
     <button class="btn-icon" onclick="loadAllData(true)">🔄 更新</button>
@@ -886,7 +947,6 @@
         <div class="box-card">
           <h2 class="section-heading">📍 ふたりで行きたい場所・やりたいこと</h2>
 
-          <!-- GoogleマップURL・共有リンク取込 + クリップボード貼付＆読込 + Googleマップショートカット -->
           <div class="map-import-box">
             <div class="map-import-head">
               <label class="map-import-label" for="mapShareInput">🗺️ Googleマップのリンクをコピーして読込</label>
@@ -922,7 +982,7 @@
       <div id="wishSubpageVisited" style="display:none;">
         <div class="box-card">
           <h2 class="section-heading" style="margin-bottom:4px;">🎉 ふたりの「行った場所」アルバム</h2>
-          <p style="margin:0;font-size:0.8rem;color:var(--muted);">「行きたい場所」から選んだスポットや思い出の記録がここに積み上がります。</p>
+          <p style="margin:0;font-size:0.8rem;color:var(--muted);">「行きたい場所」から選んだスポットや思い出の写真・記録がここに積み上がります。</p>
         </div>
         <div id="visitedContainer"></div>
       </div>
@@ -1093,7 +1153,7 @@
     </div>
   </div>
 
-  <!-- 行った場所へ移動／思い出編集モーダル -->
+  <!-- 行った場所へ移動／思い出編集モーダル（写真対応） -->
   <div id="visitedModal" class="modal-backdrop" onclick="closeVisitedModalOnBackdrop(event)">
     <div class="modal">
       <div id="visitedModalTitle" class="modal-title">🎉 行った場所に記録する</div>
@@ -1107,6 +1167,14 @@
       <div class="form-group">
         <label>感想メモ・思い出（任意）</label>
         <textarea id="visMemo" rows="3" placeholder="例：常陸牛が最高だった！また記念日に来たい"></textarea>
+      </div>
+      <div class="form-group">
+        <label>📸 思い出写真（最大4枚・自動リサイズ保存）</label>
+        <input type="file" id="visitedPhotoInput" accept="image/*" multiple style="display:none;" onchange="handleVisitedPhotoSelect(event)" />
+        <button type="button" id="btnSelectVisitedPhoto" class="btn btn-secondary" style="width:100%;padding:8px;font-size:0.84rem;" onclick="document.getElementById('visitedPhotoInput').click()">
+          ＋ 写真を選ぶ（カメラ／アルバム）
+        </button>
+        <div id="visitedPhotoPreview" class="memory-photo-grid"></div>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-secondary" onclick="closeVisitedModal()">キャンセル</button>
@@ -1203,6 +1271,9 @@
       holidays: {},
       weatherByDate: {}
     };
+
+    let currentVisitedPhotos = [];
+    let isUploadingPhoto = false;
 
     function toYMD(date) {
       const y = date.getFullYear();
@@ -1994,6 +2065,150 @@
       }
     }
 
+    /* --- 思い出写真（リサイズ・Googleドライブ保存・拡大表示） --- */
+    function openPhotoLightbox(url) {
+      if (!url) return;
+      const box = document.getElementById('photoLightbox');
+      const img = document.getElementById('photoLightboxImg');
+      if (!box || !img) return;
+      img.src = url;
+      box.classList.add('open');
+    }
+
+    function closePhotoLightbox() {
+      const box = document.getElementById('photoLightbox');
+      const img = document.getElementById('photoLightboxImg');
+      if (box) box.classList.remove('open');
+      if (img) img.src = '';
+    }
+
+    function renderVisitedPhotoPreview() {
+      const box = document.getElementById('visitedPhotoPreview');
+      if (!box) return;
+      if (!currentVisitedPhotos.length) {
+        box.innerHTML = '';
+        return;
+      }
+      box.innerHTML = currentVisitedPhotos.map((p, idx) => {
+        const thumb = p.thumbUrl || p.fullUrl || '';
+        const full = p.fullUrl || p.thumbUrl || '';
+        return `
+          <div class="memory-photo-thumb">
+            <img src="${escapeAttr(thumb)}" alt="思い出写真${idx + 1}" onclick="openPhotoLightbox('${escapeAttr(full)}')" />
+            <button type="button" class="memory-photo-del" onclick="removeVisitedPhoto(${idx})" title="削除">×</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function removeVisitedPhoto(idx) {
+      const target = currentVisitedPhotos[idx];
+      currentVisitedPhotos.splice(idx, 1);
+      renderVisitedPhotoPreview();
+
+      if (target && target.id) {
+        try {
+          await fetch(GAS_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'deleteMemoryPhoto',
+              passcode: state.passcode,
+              fileId: target.id
+            })
+          });
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    }
+
+    function resizeImageToJpegBase64_(file, maxSide = 1200, quality = 0.8) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxSide || h > maxSide) {
+              if (w >= h) {
+                h = Math.round(h * (maxSide / w));
+                w = maxSide;
+              } else {
+                w = Math.round(w * (maxSide / h));
+                h = maxSide;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve(dataUrl.split(',')[1]);
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleVisitedPhotoSelect(event) {
+      const files = Array.from(event.target.files || []);
+      event.target.value = '';
+      if (!files.length) return;
+
+      const remain = 4 - currentVisitedPhotos.length;
+      if (remain <= 0) {
+        showToast('写真は1スポット最大4枚までです');
+        return;
+      }
+
+      const targets = files.slice(0, remain);
+      const selectBtn = document.getElementById('btnSelectVisitedPhoto');
+      const saveBtn = document.getElementById('btnSaveVisited');
+      isUploadingPhoto = true;
+      if (selectBtn) selectBtn.disabled = true;
+      if (saveBtn) saveBtn.disabled = true;
+
+      showToast(`写真をアップロード中（${targets.length}枚）...`);
+
+      for (let i = 0; i < targets.length; i++) {
+        try {
+          const base64 = await resizeImageToJpegBase64_(targets[i], 1200, 0.8);
+          const res = await fetch(GAS_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'uploadMemoryPhoto',
+              passcode: state.passcode,
+              fileName: `memory_${Date.now()}_${i}.jpg`,
+              mimeType: 'image/jpeg',
+              base64
+            })
+          });
+          const data = await res.json();
+          if (data.status === 'ok' && data.photo) {
+            currentVisitedPhotos.push(data.photo);
+            renderVisitedPhotoPreview();
+          } else {
+            showToast(data.message || '写真のアップロードに失敗しました');
+          }
+        } catch (err) {
+          console.error(err);
+          showToast('写真のアップロードに失敗しました');
+        }
+      }
+
+      isUploadingPhoto = false;
+      if (selectBtn) selectBtn.disabled = false;
+      if (saveBtn) saveBtn.disabled = false;
+      showToast('写真を反映しました！');
+    }
+
     /* --- AIピックアップ＆ウィッシュリスト＆行った場所 --- */
     async function runAiPick(isRefresh = false) {
       const prefecture = document.getElementById('aiPref').value.trim();
@@ -2091,7 +2306,8 @@
         memo: memoParts.join(' / '),
         done: false,
         visitedDate: '',
-        visitedMemo: ''
+        visitedMemo: '',
+        photos: []
       };
       state.wishlist.unshift(newItem);
       renderWishlist();
@@ -2124,7 +2340,8 @@
         memo: isUrl ? '' : rawMemo,
         done: false,
         visitedDate: '',
-        visitedMemo: ''
+        visitedMemo: '',
+        photos: []
       };
 
       titleInput.value = '';
@@ -2190,6 +2407,8 @@
         `${item.title}${item.area ? `（${item.area}）` : ''}`;
       document.getElementById('visDate').value = item.visitedDate || toYMD(new Date());
       document.getElementById('visMemo').value = item.visitedMemo || '';
+      currentVisitedPhotos = Array.isArray(item.photos) ? [...item.photos] : [];
+      renderVisitedPhotoPreview();
 
       if (mode === 'move') {
         document.getElementById('visitedModalTitle').textContent = '🎉 行った場所に記録する';
@@ -2202,6 +2421,10 @@
     }
 
     function closeVisitedModal() {
+      if (isUploadingPhoto) {
+        showToast('写真のアップロード完了をお待ちください');
+        return;
+      }
       document.getElementById('visitedModal').classList.remove('show');
     }
 
@@ -2210,10 +2433,16 @@
     }
 
     async function submitVisitedModal() {
+      if (isUploadingPhoto) {
+        showToast('写真のアップロード完了をお待ちください');
+        return;
+      }
+
       const id = document.getElementById('visItemId').value;
       const mode = document.getElementById('visEditMode').value;
       const visitedDate = document.getElementById('visDate').value || toYMD(new Date());
       const visitedMemo = document.getElementById('visMemo').value.trim();
+      const photos = [...currentVisitedPhotos];
 
       const target = state.wishlist.find(x => x.id === id);
       if (!target) {
@@ -2224,6 +2453,7 @@
       target.done = true;
       target.visitedDate = visitedDate;
       target.visitedMemo = visitedMemo;
+      target.photos = photos;
 
       closeVisitedModal();
       if (mode === 'move') {
@@ -2245,6 +2475,7 @@
             id,
             visitedDate,
             visitedMemo,
+            photos,
             notify: mode === 'move'
           })
         });
@@ -2348,6 +2579,15 @@
             ? `<a href="${escapeAttr(w.mapUrl)}" target="_blank" rel="noopener" style="font-size:0.74rem;color:var(--primary);text-decoration:none;font-weight:700;">🗺️ 地図</a>`
             : '';
 
+          const photos = Array.isArray(w.photos) ? w.photos : [];
+          const photosHtml = photos.length > 0
+            ? `<div class="memory-photo-grid">${photos.map((p, idx) => {
+                const thumb = p.thumbUrl || p.fullUrl || '';
+                const full = p.fullUrl || p.thumbUrl || '';
+                return `<div class="memory-photo-thumb" onclick="openPhotoLightbox('${escapeAttr(full)}')"><img src="${escapeAttr(thumb)}" loading="lazy" alt="思い出${idx + 1}" /></div>`;
+              }).join('')}</div>`
+            : '';
+
           card.innerHTML = `
             <div class="memory-meta">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -2365,6 +2605,7 @@
             ${w.visitedMemo
               ? `<div class="memory-note-box">💬 ${escapeHtml(w.visitedMemo)}</div>`
               : (w.memo ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">メモ：${escapeHtml(w.memo)}</div>` : '')}
+            ${photosHtml}
           `;
           visEl.appendChild(card);
         });
