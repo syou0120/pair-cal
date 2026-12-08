@@ -431,6 +431,11 @@
       white-space: nowrap;
     }
     .btn-open-gmap:active { background: #e0f2fe; }
+    .map-btn-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
 
     /* ごはんタブ（献立カード） */
     .dinner-card {
@@ -876,15 +881,16 @@
         <div class="box-card">
           <h2 class="section-heading">📍 ふたりで行きたい場所・やりたいこと</h2>
 
-          <!-- GoogleマップURL・共有テキスト取込 + Googleマップショートカット -->
+          <!-- GoogleマップURL・共有リンク取込 + クリップボード貼付＆読込 + Googleマップショートカット -->
           <div class="map-import-box">
             <div class="map-import-head">
-              <label class="map-import-label" for="mapShareInput">🗺️ GoogleマップのURL・共有リンクから自動入力</label>
+              <label class="map-import-label" for="mapShareInput">🗺️ Googleマップのリンクをコピーして読込</label>
               <a href="https://maps.google.com/" target="_blank" rel="noopener" class="btn-open-gmap">↗ Googleマップを開く</a>
             </div>
-            <div class="note-add-row" style="margin-bottom:0;">
-              <input type="text" id="mapShareInput" placeholder="GoogleマップのURLを貼り付け（共有から開くと自動入力）" style="font-size:0.84rem;" />
-              <button type="button" id="btnParseMap" class="btn-icon" style="white-space:nowrap;background:#0284c7;color:#fff;" onclick="parseMapUrlInput()">読込</button>
+            <input type="text" id="mapShareInput" placeholder="GoogleマップのURLを貼り付け（または下のボタンで読込）" style="font-size:0.84rem;" />
+            <div class="map-btn-row">
+              <button type="button" id="btnPasteAndParseMap" class="btn" style="background:#0284c7;color:#fff;padding:8px 10px;font-size:0.82rem;" onclick="pasteAndParseMapUrl()">📋 貼付＆読込</button>
+              <button type="button" id="btnParseMap" class="btn-icon" style="padding:8px 12px;" onclick="parseMapUrlInput()">入力欄を読込</button>
             </div>
           </div>
 
@@ -1860,19 +1866,40 @@
       }
     }
 
-    /* --- GoogleマップURL取込 --- */
+    /* --- GoogleマップURL取込＆クリップボード貼付 --- */
+    async function pasteAndParseMapUrl() {
+      const inputEl = document.getElementById('mapShareInput');
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        try {
+          const clipText = (await navigator.clipboard.readText() || '').trim();
+          if (clipText) {
+            inputEl.value = clipText;
+          }
+        } catch (err) {
+          console.warn('Clipboard read skipped:', err);
+          if (!inputEl.value.trim()) {
+            showToast('入力欄に長押しで貼り付けて「入力欄を読込」を押してください');
+            return;
+          }
+        }
+      }
+      await parseMapUrlInput();
+    }
+
     async function parseMapUrlInput() {
       const inputEl = document.getElementById('mapShareInput');
       const raw = inputEl.value.trim();
       if (!raw) {
-        showToast('GoogleマップのURLを貼り付けてください');
+        showToast('GoogleマップのURLをコピーするか貼り付けてください');
         return;
       }
 
       const btn = document.getElementById('btnParseMap');
+      const pasteBtn = document.getElementById('btnPasteAndParseMap');
       const origText = btn.textContent;
       btn.textContent = '解析中...';
       btn.disabled = true;
+      if (pasteBtn) pasteBtn.disabled = true;
 
       try {
         const res = await fetch(GAS_URL, {
@@ -1919,6 +1946,7 @@
       } finally {
         btn.textContent = origText;
         btn.disabled = false;
+        if (pasteBtn) pasteBtn.disabled = false;
       }
     }
 
