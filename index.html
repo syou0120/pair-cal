@@ -394,6 +394,22 @@
     }
     .section-heading { font-size: 0.98rem; font-weight: 700; margin: 0 0 10px; }
 
+    /* Googleマップ取込ボックス */
+    .map-import-box {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .map-import-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #0369a1;
+      margin-bottom: 6px;
+      display: block;
+    }
+
     /* ごはんタブ（献立カード） */
     .dinner-card {
       background: var(--surface);
@@ -837,6 +853,16 @@
 
         <div class="box-card">
           <h2 class="section-heading">📍 ふたりで行きたい場所・やりたいこと</h2>
+
+          <!-- GoogleマップURL・共有テキスト取込 -->
+          <div class="map-import-box">
+            <label class="map-import-label">🗺️ GoogleマップのURL・共有リンクから自動入力</label>
+            <div class="note-add-row" style="margin-bottom:0;">
+              <input type="text" id="mapShareInput" placeholder="GoogleマップのURLを貼り付け（共有から開くと自動入力）" style="font-size:0.84rem;" />
+              <button type="button" id="btnParseMap" class="btn-icon" style="white-space:nowrap;background:#0284c7;color:#fff;" onclick="parseMapUrlInput()">読込</button>
+            </div>
+          </div>
+
           <div class="note-add-row">
             <select id="wishCategory" style="max-width:110px;">
               <option value="グルメ">グルメ</option>
@@ -844,7 +870,7 @@
               <option value="旅行">旅行</option>
               <option value="やりたい">やりたい</option>
             </select>
-            <input type="text" id="wishArea" placeholder="エリア（例：土浦、京都）" style="max-width:130px;" />
+            <input type="text" id="wishArea" placeholder="エリア（例：茨城県 土浦市）" style="max-width:150px;" />
           </div>
           <div class="note-add-row">
             <input type="text" id="wishTitle" placeholder="店名・スポット名・やりたいこと" />
@@ -1211,14 +1237,40 @@
       }
     }
 
+    /**
+     * PWA共有ターゲット（Googleマップ等から開かれたとき）のパラメータ処理
+     */
+    function consumeShareTargetParams() {
+      const params = new URLSearchParams(window.location.search);
+      const title = (params.get('title') || '').trim();
+      const text = (params.get('text') || '').trim();
+      const url = (params.get('url') || '').trim();
+      const combined = [title, text, url].filter(Boolean).join(' ').trim();
+
+      if (!combined) return false;
+
+      // URLを消して再読み込み時の重複発火を防ぐ
+      window.history.replaceState({}, document.title, window.location.pathname);
+      switchTab('wishlist');
+      switchWishSubtab('want');
+      document.getElementById('mapShareInput').value = combined;
+      return true;
+    }
+
     async function init() {
       updateFilterButtonsUI();
       initPrefectureSelect('茨城県', '土浦市');
       renderStatusUI();
       fetchHolidays();
+
+      const hasShared = consumeShareTargetParams();
+
       if (state.passcode) {
         document.getElementById('lockScreen').classList.add('hidden');
         await loadAllData(false);
+        if (hasShared) {
+          await parseMapUrlInput();
+        }
       } else {
         renderCalendar();
         renderDayEvents();
@@ -1236,6 +1288,10 @@
         sessionStorage.setItem('couple_cal_pass', input);
         document.getElementById('lockScreen').classList.add('hidden');
         document.getElementById('lockError').textContent = '';
+        const rawMapInput = document.getElementById('mapShareInput').value.trim();
+        if (rawMapInput) {
+          await parseMapUrlInput();
+        }
       } else {
         state.passcode = '';
         document.getElementById('lockError').textContent = 'パスコードが違います';
@@ -1783,6 +1839,68 @@
       }
     }
 
+    /* --- GoogleマップURL取込 --- */
+    async function parseMapUrlInput() {
+      const inputEl = document.getElementById('mapShareInput');
+      const raw = inputEl.value.trim();
+      if (!raw) {
+        showToast('GoogleマップのURLを貼り付けてください');
+        return;
+      }
+
+      const btn = document.getElementById('btnParseMap');
+      const origText = btn.textContent;
+      btn.textContent = '解析中...';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'parseMapUrl',
+            passcode: state.passcode,
+            url: raw
+          })
+        });
+        const data = await res.json();
+        const p = data.parsed || {};
+
+        if (p.category) {
+          document.getElementById('wishCategory').value = p.category;
+        }
+        if (p.area) {
+          document.getElementById('wishArea').value = p.area;
+        }
+        if (p.title) {
+          document.getElementById('wishTitle').value = p.title;
+        }
+        const urlMatch = raw.match(/https?:\/\/[^\s]+/i);
+        const finalUrl = p.mapUrl || (urlMatch ? urlMatch[0] : '');
+        if (finalUrl) {
+          document.getElementById('wishMemo').value = finalUrl;
+        } else if (p.address) {
+          document.getElementById('wishMemo').value = `住所：${p.address}`;
+        }
+
+        if (p.title) {
+          showToast(`「${p.title}」を読み込みました！`);
+        } else {
+          showToast('URLをセットしました。店名を入力して追加してください');
+        }
+      } catch (e) {
+        console.error(e);
+        const urlMatch = raw.match(/https?:\/\/[^\s]+/i);
+        if (urlMatch) {
+          document.getElementById('wishMemo').value = urlMatch[0];
+        }
+        showToast('自動取得に失敗しました。店名を入力して追加してください');
+      } finally {
+        btn.textContent = origText;
+        btn.disabled = false;
+      }
+    }
+
     /* --- AIピックアップ＆ウィッシュリスト＆行った場所 --- */
     async function runAiPick(isRefresh = false) {
       const prefecture = document.getElementById('aiPref').value.trim();
@@ -1892,10 +2010,14 @@
       const titleInput = document.getElementById('wishTitle');
       const areaInput = document.getElementById('wishArea');
       const memoInput = document.getElementById('wishMemo');
+      const mapShareInput = document.getElementById('mapShareInput');
       const category = document.getElementById('wishCategory').value;
 
       const title = titleInput.value.trim();
-      if (!title) return;
+      if (!title) {
+        showToast('店名・スポット名を入力してください');
+        return;
+      }
 
       const rawMemo = memoInput.value.trim();
       const isUrl = /^https?:\/\//i.test(rawMemo);
@@ -1915,6 +2037,7 @@
       titleInput.value = '';
       areaInput.value = '';
       memoInput.value = '';
+      if (mapShareInput) mapShareInput.value = '';
 
       state.wishlist.unshift(newItem);
       renderWishlist();
