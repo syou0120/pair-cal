@@ -530,6 +530,11 @@
       gap: 6px;
       flex-shrink: 0;
     }
+    .wish-sub-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
     .btn-go-visited {
       background: #ecfdf5;
       border: 1px solid #86efac;
@@ -1045,6 +1050,45 @@
         <button type="button" id="btnDeleteEvt" class="btn btn-danger" style="display:none;" onclick="deleteCurrentEvent()">削除</button>
         <button type="button" class="btn btn-secondary" onclick="closeEventModal()">キャンセル</button>
         <button type="button" class="btn btn-primary" onclick="saveEvent()">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 行きたい場所 編集モーダル -->
+  <div id="wishEditModal" class="modal-backdrop" onclick="closeWishEditModalOnBackdrop(event)">
+    <div class="modal">
+      <div class="modal-title">✏️ 行きたい場所を編集</div>
+      <input type="hidden" id="editWishId" />
+      <div class="form-row">
+        <div class="form-group">
+          <label>カテゴリ</label>
+          <select id="editWishCategory">
+            <option value="グルメ">グルメ</option>
+            <option value="お出かけ">お出かけ</option>
+            <option value="旅行">旅行</option>
+            <option value="やりたい">やりたい</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>エリア</label>
+          <input type="text" id="editWishArea" placeholder="例：茨城県 土浦市" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>店名・スポット名・やりたいこと</label>
+        <input type="text" id="editWishTitle" required />
+      </div>
+      <div class="form-group">
+        <label>メモ</label>
+        <textarea id="editWishMemo" rows="2" placeholder="メモ・気になるポイントなど"></textarea>
+      </div>
+      <div class="form-group">
+        <label>GoogleマップURL（任意）</label>
+        <input type="text" id="editWishMapUrl" placeholder="https://maps.google.com/..." />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeWishEditModal()">キャンセル</button>
+        <button type="button" class="btn btn-primary" onclick="saveWishlistEdit()">変更を保存</button>
       </div>
     </div>
   </div>
@@ -2094,6 +2138,51 @@
       await postWishlist(newItem);
     }
 
+    function openWishEditModalById(id) {
+      const item = state.wishlist.find(x => x.id === id);
+      if (!item) return;
+      document.getElementById('editWishId').value = item.id;
+      document.getElementById('editWishCategory').value = item.category || 'グルメ';
+      document.getElementById('editWishArea').value = item.area || '';
+      document.getElementById('editWishTitle').value = item.title || '';
+      document.getElementById('editWishMemo').value = item.memo || '';
+      document.getElementById('editWishMapUrl').value = item.mapUrl || '';
+      document.getElementById('wishEditModal').classList.add('show');
+    }
+
+    function closeWishEditModal() {
+      document.getElementById('wishEditModal').classList.remove('show');
+    }
+
+    function closeWishEditModalOnBackdrop(e) {
+      if (e.target.id === 'wishEditModal') closeWishEditModal();
+    }
+
+    async function saveWishlistEdit() {
+      const id = document.getElementById('editWishId').value;
+      const title = document.getElementById('editWishTitle').value.trim();
+      if (!id || !title) {
+        showToast('店名・スポット名を入力してください');
+        return;
+      }
+      const target = state.wishlist.find(x => x.id === id);
+      if (!target) {
+        closeWishEditModal();
+        return;
+      }
+
+      target.category = document.getElementById('editWishCategory').value;
+      target.area = document.getElementById('editWishArea').value.trim();
+      target.title = title;
+      target.memo = document.getElementById('editWishMemo').value.trim();
+      target.mapUrl = document.getElementById('editWishMapUrl').value.trim();
+
+      closeWishEditModal();
+      renderWishlist();
+      showToast('変更を保存しました');
+      await postWishlist(target);
+    }
+
     function openVisitedModal(item, mode = 'move') {
       document.getElementById('visItemId').value = item.id;
       document.getElementById('visEditMode').value = mode;
@@ -2237,7 +2326,10 @@
             </div>
             <div class="wish-actions">
               <button type="button" class="btn-go-visited" onclick="openVisitedModalById('${escapeAttr(w.id)}', 'move')">🎉 行った場所へ</button>
-              <button type="button" class="btn-del-small" onclick="deleteWishlistItem('${escapeAttr(w.id)}')" title="削除">✕</button>
+              <div class="wish-sub-actions">
+                <button type="button" class="btn-icon" style="padding:4px 7px;font-size:0.72rem;" onclick="openWishEditModalById('${escapeAttr(w.id)}')" title="編集">✏️ 編集</button>
+                <button type="button" class="btn-del-small" onclick="deleteWishlistItem('${escapeAttr(w.id)}')" title="削除">✕</button>
+              </div>
             </div>
           `;
           wantEl.appendChild(row);
