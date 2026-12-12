@@ -3025,21 +3025,20 @@
       }
     }
 
-   const SPOT_OR_AREA_PREF_HINTS = [
+ const SPOT_OR_AREA_PREF_HINTS = [
       { code: '08', keywords: ['水戸市', '土浦市', 'つくば市', '那珂市', '鹿嶋市', 'ひたちなか市', '日立市', '笠間市', '石岡市', '牛久市', '龍ケ崎市', '常総市', '取手市', '守谷市', '大洗', '袋田の滝', '偕楽園', '筑波山', 'メルカリスタジアム'] },
-      { code: '12', keywords: ['ディズニー', '舞浜', '浦安', '成田', '幕張'] },
-      { code: '13', keywords: ['新橋', '渋谷', '新宿', '池袋', '銀座', '浅草', '上野', '秋葉原', 'お台場', 'スカイツリー', '東京タワー'] },
-      { code: '14', keywords: ['横浜', 'みなとみらい', '鎌倉', '江の島', '箱根'] },
-      { code: '27', keywords: ['ユニバーサル・スタジオ・ジャパン', 'ユニバーサルスタジオジャパン', 'usj', '難波', 'なんば', '梅田', '通天閣', '道頓堀'] },
-      { code: '26', keywords: ['清水寺', '嵐山', '金閣寺', '祇園'] },
-      { code: '22', keywords: ['熱海', '伊豆', '富士山'] },
-      { code: '01', keywords: ['札幌', '函館', '小樽', '富良野', '旭川'] },
-      { code: '47', keywords: ['美ら海水族館', '国際通り', '那覇'] }
+      { code: '12', keywords: ['ディズニー', '舞浜', '浦安市', '成田市', '幕張'] },
+      { code: '13', keywords: ['港区新橋', '新橋', '渋谷区', '新宿区', '池袋', '銀座', '浅草', '上野', '秋葉原', 'お台場', 'スカイツリー', '東京タワー'] },
+      { code: '14', keywords: ['横浜市', 'みなとみらい', '鎌倉市', '江の島', '箱根'] },
+      { code: '27', keywords: ['ユニバーサル・スタジオ・ジャパン', 'ユニバーサルスタジオジャパン', 'usj', '大阪市', '難波', 'なんば', '梅田', '通天閣', '道頓堀'] },
+      { code: '26', keywords: ['京都市', '清水寺', '嵐山', '金閣寺', '祇園'] },
+      { code: '22', keywords: ['熱海市', '伊豆', '富士山'] },
+      { code: '01', keywords: ['札幌市', '函館市', '小樽市', '富良野市', '旭川市'] },
+      { code: '47', keywords: ['美ら海水族館', '国際通り', '那覇市'] }
     ];
 
     function findPrefCodesInText_(text) {
-      const raw = String(text || '');
-      const hay = raw.toLowerCase();
+      const hay = String(text || '').toLowerCase();
       if (!hay.trim()) return [];
       const matched = new Set();
 
@@ -3052,25 +3051,14 @@
         }
       });
 
-      // 2. 有名スポット・地名・略称のヒント
-      SPOT_OR_AREA_PREF_HINTS.forEach(hint => {
-        if (hint.keywords.some(kw => hay.includes(kw.toLowerCase()))) {
-          matched.add(hint.code);
-        }
-      });
-
-      // 3. municipalities.json の市区町村名から逆引き
-      FALLBACK_PREF_MAP.forEach(p => {
-        const cities = getCityFeaturesForPref_(p.code, p.name);
-        const hitCity = cities.some(c => {
-          const cFull = String(c.name || '').toLowerCase();
-          const cShort = cFull.replace(/(市|区|町|村)$/, '');
-          return (cFull.length >= 2 && hay.includes(cFull)) || (cShort.length >= 2 && hay.includes(cShort));
+      // 2. 明確なスポット・エリアヒント（都道府県名が見つからない場合の補完）
+      if (matched.size === 0) {
+        SPOT_OR_AREA_PREF_HINTS.forEach(hint => {
+          if (hint.keywords.some(kw => hay.includes(kw.toLowerCase()))) {
+            matched.add(hint.code);
+          }
         });
-        if (hitCity) {
-          matched.add(p.code);
-        }
-      });
+      }
 
       return Array.from(matched);
     }
