@@ -2885,7 +2885,7 @@
       }
     }
 
-   /* --- 制覇マップ（都道府県→市区町村地図切替＋地図下部に行きたい／行った場所詳細） --- */
+  /* --- 制覇マップ（都道府県→市区町村地図切替＋地図下部に行きたい／行った場所詳細＋自動反映） --- */
     const CONQUEST_STORAGE_KEY = 'couple_conquest_state_v1';
     const MAP_MODE_STORAGE_KEY = 'couple_conquest_view_mode_v1';
     const MAP_BASE_W = 400;
@@ -2959,7 +2959,7 @@
     let conquestMap = {
       prefGeo: null,
       cityGeo: null,
-      mapLevel: 'japan', // 'japan'（全国/日本地図） | 'pref'（選択中の都道府県の市区町村地図）
+      mapLevel: 'japan',
       selectedPrefCode: '08',
       selectedCityName: '',
       viewMode: loadMapViewMode_(),
@@ -3001,6 +3001,7 @@
         visitedCities: remote.visitedCities && typeof remote.visitedCities === 'object' ? remote.visitedCities : conquestMap.state.visitedCities,
         prefMemos: remote.prefMemos && typeof remote.prefMemos === 'object' ? remote.prefMemos : conquestMap.state.prefMemos
       };
+      syncConquestWithWishlist_(false);
       saveLocalConquestState_();
     }
 
@@ -3022,6 +3023,70 @@
       }
     }
 
+    function findPrefCodesInText_(text) {
+      const hay = String(text || '').toLowerCase();
+      if (!hay.trim()) return [];
+      const matched = [];
+      FALLBACK_PREF_MAP.forEach(p => {
+        const full = p.name.toLowerCase();
+        const short = p.name.replace(/(都|府|県)$/, '').toLowerCase();
+        if (hay.includes(full) || (short.length >= 2 && hay.includes(short))) {
+          matched.push(p.code);
+        }
+      });
+      return matched;
+    }
+
+    function syncConquestWithWishlist_(shouldSave = true) {
+      const list = Array.isArray(state.wishlist) ? state.wishlist : [];
+      if (!list.length) return;
+      let changed = false;
+
+      list.forEach(item => {
+        const text = `${item.area || ''} ${item.title || ''} ${item.memo || ''}`;
+        const prefCodes = findPrefCodesInText_(text);
+        if (!prefCodes.length) return;
+
+        prefCodes.forEach(code => {
+          if (item.done) {
+            if (!conquestMap.state.visitedPrefs.includes(code)) {
+              conquestMap.state.visitedPrefs.push(code);
+              changed = true;
+            }
+            if (conquestMap.state.wishPrefs.includes(code)) {
+              conquestMap.state.wishPrefs = conquestMap.state.wishPrefs.filter(c => c !== code);
+              changed = true;
+            }
+            const prefName = getPrefMeta_(code).name;
+            const cities = getCityFeaturesForPref_(code, prefName);
+            const hayLower = text.toLowerCase();
+            cities.forEach(c => {
+              const cFull = String(c.name || '').toLowerCase();
+              const cShort = cFull.replace(/(市|区|町|村)$/, '');
+              if ((cFull && hayLower.includes(cFull)) || (cShort.length >= 2 && hayLower.includes(cShort))) {
+                const key = `${code}__${c.name}`;
+                if (!conquestMap.state.visitedCities[key]) {
+                  conquestMap.state.visitedCities[key] = true;
+                  changed = true;
+                }
+              }
+            });
+          } else {
+            const alreadyVisited = conquestMap.state.visitedPrefs.includes(code);
+            if (!alreadyVisited && !conquestMap.state.wishPrefs.includes(code)) {
+              conquestMap.state.wishPrefs.push(code);
+              changed = true;
+            }
+          }
+        });
+      });
+
+      if (changed) {
+        saveLocalConquestState_();
+        if (shouldSave) syncConquestStateToGas_();
+      }
+    }
+
     async function initConquestMap() {
       loadLocalConquestState_();
       try {
@@ -3032,6 +3097,7 @@
         const res = await fetch('./data/municipalities.json', { cache: 'no-store' });
         if (res.ok) conquestMap.cityGeo = await res.json();
       } catch (e) {}
+      syncConquestWithWishlist_(false);
       if (state.activeTab === 'map') renderConquestMap();
     }
 
@@ -3221,11 +3287,10 @@
       return { x: 102, y: 12, w: 288, h: 222 };
     }
 
-function getConquestViewBox_() {
+    function getConquestViewBox_() {
       const base = getPresetViewBox_();
       const vbW = base.w / conquestMap.zoom;
       const vbH = base.h / conquestMap.zoom;
-      // 1x表示でもドラッグで地図を動かせるように余裕を持たせる
       const maxOffsetX = base.w * 0.75;
       const maxOffsetY = base.h * 0.75;
       const clampedPanX = Math.max(-maxOffsetX, Math.min(maxOffsetX, conquestMap.panX));
@@ -3260,7 +3325,7 @@ function getConquestViewBox_() {
       applySvgViewBox_();
     }
 
-function bindMapPanEvents_() {
+    function bindMapPanEvents_() {
       const svg = document.getElementById('conquestSvgEl');
       if (!svg) return;
 
@@ -3320,6 +3385,7 @@ function bindMapPanEvents_() {
       svg.ontouchend = onPointerUp;
       svg.ontouchcancel = onPointerUp;
     }
+
     function projectGeoJsonFeatures_(features, pad = 12) {
       let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
       const collectCoords = (coords) => {
@@ -3399,7 +3465,6 @@ function bindMapPanEvents_() {
         }).join('');
       }
 
-      // ポリゴンがない municipalities.json（名前配列等）の場合はグリッド状に市区町村パネルを描画
       if (cities.length > 0) {
         const cols = 4;
         const gap = 4;
@@ -3440,6 +3505,8 @@ function bindMapPanEvents_() {
     }
 
     function renderConquestMap() {
+      syncConquestWithWishlist_(true);
+
       const container = document.getElementById('conquestMapContainer');
       if (!container) return;
       const visitedCount = conquestMap.state.visitedPrefs.length;
@@ -3526,7 +3593,6 @@ function bindMapPanEvents_() {
           </div>
         </div>
 
-        <!-- 地図下部：詳細（行った場所・行きたい場所） -->
         <div class="box-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
             <h2 class="section-heading" style="margin:0;">📍 ${escapeHtml(areaLabel)}（${escapeHtml(selPref.region)}）</h2>
