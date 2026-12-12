@@ -2885,7 +2885,7 @@
       }
     }
 
-    /* --- 制覇マップ（都道府県＆市区町村＋トロフィー＋ドラッグパン＋表示モード切替） --- */
+   /* --- 制覇マップ（都道府県→市区町村地図切替＋地図下部に行きたい／行った場所詳細） --- */
     const CONQUEST_STORAGE_KEY = 'couple_conquest_state_v1';
     const MAP_MODE_STORAGE_KEY = 'couple_conquest_view_mode_v1';
     const MAP_BASE_W = 400;
@@ -2959,8 +2959,10 @@
     let conquestMap = {
       prefGeo: null,
       cityGeo: null,
+      mapLevel: 'japan', // 'japan'（全国/日本地図） | 'pref'（選択中の都道府県の市区町村地図）
       selectedPrefCode: '08',
-      viewMode: loadMapViewMode_(), // 'mainland'（沖縄外拡大・デフォルト）, 'current'（現在地中心）, 'all'（全国）
+      selectedCityName: '',
+      viewMode: loadMapViewMode_(),
       zoom: 1,
       panX: 0,
       panY: 0,
@@ -3033,6 +3035,69 @@
       if (state.activeTab === 'map') renderConquestMap();
     }
 
+    function getPrefMeta_(code) {
+      return FALLBACK_PREF_MAP.find(p => p.code === code) || FALLBACK_PREF_MAP[7];
+    }
+
+    function resolvePrefCodeFromProps_(props = {}, fallbackName = '') {
+      const rawCode = String(
+        props.code || props.prefCode || props.pref_code || props.N03_007 || props.id || ''
+      ).replace(/\D/g, '');
+      if (rawCode.length >= 2) {
+        const two = rawCode.slice(0, 2);
+        if (FALLBACK_PREF_MAP.some(p => p.code === two)) return two;
+      }
+      const rawName = String(
+        props.pref || props.prefecture || props.prefName || props.N03_001 || fallbackName || ''
+      ).trim();
+      if (rawName) {
+        const found = FALLBACK_PREF_MAP.find(p =>
+          p.name === rawName || rawName.startsWith(p.name.replace(/(都|府|県)$/, ''))
+        );
+        if (found) return found.code;
+      }
+      return '';
+    }
+
+    function resolveCityNameFromProps_(props = {}) {
+      const ward = String(props.ward || props.N03_004 || '').trim();
+      const city = String(props.city || props.municipality || props.name || props.nam_ja || props.N03_003 || '').trim();
+      if (city && ward && !city.includes(ward)) return `${city}${ward}`;
+      return city || ward || '';
+    }
+
+    function getCityFeaturesForPref_(code, prefName) {
+      const cg = conquestMap.cityGeo;
+      if (!cg) return [];
+      const shortName = prefName.replace(/(都|府|県)$/, '');
+
+      if (Array.isArray(cg.features)) {
+        return cg.features
+          .map((f, idx) => {
+            const props = (f && f.properties) || {};
+            const pCode = resolvePrefCodeFromProps_(props, props.pref || props.prefecture || '');
+            const pMatch = pCode === code ||
+              String(props.pref || props.prefecture || props.N03_001 || '').includes(shortName);
+            if (!pMatch) return null;
+            const cName = resolveCityNameFromProps_(props);
+            if (!cName) return null;
+            const cCode = String(props.code || props.cityCode || props.N03_007 || `${code}_${idx}`);
+            return { code: cCode, name: cName, geometry: f.geometry };
+          })
+          .filter(Boolean);
+      }
+
+      const rawList = Array.isArray(cg[code]) ? cg[code] : (Array.isArray(cg[prefName]) ? cg[prefName] : []);
+      return rawList.map((item, idx) => {
+        if (typeof item === 'string') return { code: `${code}_${idx}`, name: item, geometry: null };
+        return {
+          code: String(item.code || `${code}_${idx}`),
+          name: String(item.name || item.city || ''),
+          geometry: item.geometry || null
+        };
+      }).filter(x => x.name);
+    }
+
     function getPrefStatus_(code) {
       if (conquestMap.state.visitedPrefs.includes(code)) return 'visited';
       if (conquestMap.state.wishPrefs.includes(code)) return 'wishlist';
@@ -3046,7 +3111,7 @@
       if (status === 'wishlist') conquestMap.state.wishPrefs.push(code);
       syncConquestStateToGas_();
       renderConquestMap();
-      const prefName = (FALLBACK_PREF_MAP.find(p => p.code === code) || {}).name || code;
+      const prefName = getPrefMeta_(code).name;
       const label = status === 'visited' ? '行った！' : status === 'wishlist' ? '行きたい' : '未訪問';
       showToast(`${prefName} を「${label}」に設定しました`);
     }
@@ -3056,7 +3121,7 @@
       if (!el) return;
       conquestMap.state.prefMemos[code] = el.value.trim();
       syncConquestStateToGas_();
-      showToast('都道府県メモを保存しました');
+      showToast('エリアメモを保存しました');
     }
 
     function toggleCityVisited(prefCode, cityName) {
@@ -3070,9 +3135,42 @@
       renderConquestMap();
     }
 
-    /* 地図表示モード（本州〜九州拡大 / 現在地中心 / 全国） */
+    function openPrefCityMap(code, fromChip = false) {
+      if (!fromChip && conquestMap.movedDuringDrag) return;
+      conquestMap.selectedPrefCode = code;
+      conquestMap.selectedCityName = '';
+      conquestMap.mapLevel = 'pref';
+      conquestMap.zoom = 1;
+      conquestMap.panX = 0;
+      conquestMap.panY = 0;
+      renderConquestMap();
+    }
+
+    function backToJapanMap() {
+      conquestMap.mapLevel = 'japan';
+      conquestMap.selectedCityName = '';
+      conquestMap.zoom = 1;
+      conquestMap.panX = 0;
+      conquestMap.panY = 0;
+      renderConquestMap();
+    }
+
+    function onCityShapeClick(prefCode, cityName) {
+      if (conquestMap.movedDuringDrag) return;
+      conquestMap.selectedPrefCode = prefCode;
+      conquestMap.selectedCityName = cityName;
+      toggleCityVisited(prefCode, cityName);
+    }
+
+    function onCityChipSelect(prefCode, cityName) {
+      conquestMap.selectedPrefCode = prefCode;
+      conquestMap.selectedCityName = (conquestMap.selectedCityName === cityName) ? '' : cityName;
+      renderConquestMap();
+    }
+
     function setMapViewMode(mode) {
       if (!['mainland', 'current', 'all'].includes(mode)) return;
+      conquestMap.mapLevel = 'japan';
       conquestMap.viewMode = mode;
       conquestMap.zoom = 1;
       conquestMap.panX = 0;
@@ -3085,7 +3183,7 @@
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             state.location = { lat: pos.coords.latitude, lon: pos.coords.longitude };
-            if (state.activeTab === 'map') renderConquestMap();
+            if (state.activeTab === 'map' && conquestMap.mapLevel === 'japan') renderConquestMap();
           },
           () => {},
           { timeout: 3500, maximumAge: 600000 }
@@ -3095,12 +3193,14 @@
     }
 
     function getPresetViewBox_() {
+      if (conquestMap.mapLevel === 'pref') {
+        return { x: 0, y: 0, w: MAP_BASE_W, h: MAP_BASE_H };
+      }
       const mode = conquestMap.viewMode || 'mainland';
       if (mode === 'all') {
         return { x: 0, y: 0, w: MAP_BASE_W, h: MAP_BASE_H };
       }
       if (mode === 'current') {
-        // 現在地（またはデフォルト茨城・関東付近）を中心にした日本列島表示
         let cx = 315;
         let cy = 160;
         if (state.location && typeof state.location.lon === 'number' && typeof state.location.lat === 'number') {
@@ -3118,7 +3218,6 @@
           h
         };
       }
-      // 'mainland': 沖縄（x:68, y:228）を除いた北海道〜九州が綺麗に入る範囲
       return { x: 102, y: 12, w: 288, h: 222 };
     }
 
@@ -3145,7 +3244,7 @@
     }
 
     function adjustMapZoom(delta) {
-      conquestMap.zoom = Math.max(1, Math.min(3.5, Number((conquestMap.zoom + delta).toFixed(2))));
+      conquestMap.zoom = Math.max(1, Math.min(4, Number((conquestMap.zoom + delta).toFixed(2))));
       if (conquestMap.zoom === 1) {
         conquestMap.panX = 0;
         conquestMap.panY = 0;
@@ -3220,62 +3319,123 @@
       svg.ontouchcancel = onPointerUp;
     }
 
-    function selectPrefFromMap_(code) {
-      if (conquestMap.movedDuringDrag) return;
-      conquestMap.selectedPrefCode = code;
-      renderConquestMap();
+    function projectGeoJsonFeatures_(features, pad = 12) {
+      let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
+      const collectCoords = (coords) => {
+        if (!Array.isArray(coords)) return;
+        if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
+          minLon = Math.min(minLon, coords[0]); maxLon = Math.max(maxLon, coords[0]);
+          minLat = Math.min(minLat, coords[1]); maxLat = Math.max(maxLat, coords[1]);
+        } else {
+          coords.forEach(collectCoords);
+        }
+      };
+      features.forEach(f => f.geometry && collectCoords(f.geometry.coordinates));
+
+      const spanLon = Math.max(0.0001, maxLon - minLon);
+      const spanLat = Math.max(0.0001, maxLat - minLat);
+      const drawW = MAP_BASE_W - pad * 2;
+      const drawH = MAP_BASE_H - pad * 2;
+      const scale = Math.min(drawW / spanLon, drawH / spanLat);
+      const offsetX = pad + (drawW - spanLon * scale) / 2;
+      const offsetY = pad + (drawH - spanLat * scale) / 2;
+
+      const project = (lon, lat) => {
+        const x = offsetX + (lon - minLon) * scale;
+        const y = offsetY + (maxLat - lat) * scale;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      };
+      const ringToD = (ring) =>
+        ring.map((pt, i) => `${i === 0 ? 'M' : 'L'}${project(pt[0], pt[1])}`).join(' ') + ' Z';
+
+      const geomToD = (geom) => {
+        if (!geom) return '';
+        if (geom.type === 'Polygon') return geom.coordinates.map(ringToD).join(' ');
+        if (geom.type === 'MultiPolygon') return geom.coordinates.map(poly => poly.map(ringToD).join(' ')).join(' ');
+        return '';
+      };
+
+      return { geomToD };
     }
 
-    function buildSvgPathsHtml_() {
+    function buildJapanSvgPathsHtml_() {
       const geo = conquestMap.prefGeo;
       if (geo && Array.isArray(geo.features) && geo.features.length > 0) {
-        let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
-        const collectCoords = (coords) => {
-          if (!Array.isArray(coords)) return;
-          if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
-            minLon = Math.min(minLon, coords[0]); maxLon = Math.max(maxLon, coords[0]);
-            minLat = Math.min(minLat, coords[1]); maxLat = Math.max(maxLat, coords[1]);
-          } else coords.forEach(collectCoords);
-        };
-        geo.features.forEach(f => f.geometry && collectCoords(f.geometry.coordinates));
-        const project = (lon, lat) => {
-          const x = ((lon - minLon) / ((maxLon - minLon) || 1)) * 380 + 10;
-          const y = ((maxLat - lat) / ((maxLat - minLat) || 1)) * 250 + 10;
-          return `${x.toFixed(1)},${y.toFixed(1)}`;
-        };
-        const ringToD = (ring) => ring.map((pt, i) => `${i === 0 ? 'M' : 'L'}${project(pt[0], pt[1])}`).join(' ') + ' Z';
+        const { geomToD } = projectGeoJsonFeatures_(geo.features, 10);
         return geo.features.map((f, idx) => {
-          const code = String((f.properties && (f.properties.code || f.properties.id)) || String(idx + 1).padStart(2, '0'));
-          const name = (f.properties && (f.properties.name || f.properties.nam_ja)) || `エリア${idx + 1}`;
+          const props = f.properties || {};
+          const resolvedCode = resolvePrefCodeFromProps_(props, props.name || props.nam_ja || '');
+          const code = resolvedCode || String((props.code || props.id) || String(idx + 1).padStart(2, '0'));
+          const name = props.name || props.nam_ja || (getPrefMeta_(code).name);
           const st = getPrefStatus_(code);
           const sel = code === conquestMap.selectedPrefCode ? 'selected' : '';
-          let d = '';
-          if (f.geometry.type === 'Polygon') d = f.geometry.coordinates.map(ringToD).join(' ');
-          else if (f.geometry.type === 'MultiPolygon') d = f.geometry.coordinates.map(poly => poly.map(ringToD).join(' ')).join(' ');
-          return `<path class="conquest-path ${st} ${sel}" d="${d}" onclick="selectPrefFromMap_('${escapeAttr(code)}')"><title>${escapeHtml(name)}</title></path>`;
+          const d = geomToD(f.geometry);
+          return `<path class="conquest-path ${st} ${sel}" d="${d}" onclick="openPrefCityMap('${escapeAttr(code)}', false)"><title>${escapeHtml(name)}（タップで市区町村地図へ）</title></path>`;
         }).join('');
       }
       return FALLBACK_PREF_MAP.map(p => {
         const st = getPrefStatus_(p.code);
         const sel = p.code === conquestMap.selectedPrefCode ? 'selected' : '';
-        return `<g onclick="selectPrefFromMap_('${p.code}')" style="cursor:pointer;">
+        return `<g onclick="openPrefCityMap('${p.code}', false)" style="cursor:pointer;">
           <rect class="conquest-path ${st} ${sel}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="3"></rect>
           <text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + 3}" text-anchor="middle" font-size="6.2" font-weight="700" fill="#0f172a" pointer-events="none">${escapeHtml(p.name.replace(/(都|府|県)$/, ''))}</text>
         </g>`;
       }).join('');
     }
 
-    function getCitiesForPref_(code, prefName) {
-      if (conquestMap.cityGeo) {
-        if (Array.isArray(conquestMap.cityGeo[code])) return conquestMap.cityGeo[code];
-        if (Array.isArray(conquestMap.cityGeo[prefName])) return conquestMap.cityGeo[prefName];
-        if (Array.isArray(conquestMap.cityGeo.features)) {
-          return conquestMap.cityGeo.features
-            .filter(f => String((f.properties && f.properties.prefCode) || '') === code)
-            .map(f => f.properties.name).filter(Boolean);
-        }
+    function buildPrefCitySvgHtml_(prefCode, prefName) {
+      const cities = getCityFeaturesForPref_(prefCode, prefName);
+      const geoCities = cities.filter(c => c.geometry);
+      if (geoCities.length > 0) {
+        const { geomToD } = projectGeoJsonFeatures_(geoCities, 14);
+        return geoCities.map(c => {
+          const isVisited = !!(conquestMap.state.visitedCities && conquestMap.state.visitedCities[`${prefCode}__${c.name}`]);
+          const isSelected = conquestMap.selectedCityName === c.name;
+          const stClass = isVisited ? 'visited' : 'unvisited';
+          const selClass = isSelected ? 'selected' : '';
+          const d = geomToD(c.geometry);
+          return `<path class="conquest-path ${stClass} ${selClass}" d="${d}" onclick="onCityShapeClick('${escapeAttr(prefCode)}', '${escapeAttr(c.name)}')"><title>${escapeHtml(c.name)}（タップで訪問切替）</title></path>`;
+        }).join('');
       }
-      return [];
+
+      // ポリゴンがない municipalities.json（名前配列等）の場合はグリッド状に市区町村パネルを描画
+      if (cities.length > 0) {
+        const cols = 4;
+        const gap = 4;
+        const pad = 12;
+        const cellW = (MAP_BASE_W - pad * 2 - gap * (cols - 1)) / cols;
+        const rows = Math.ceil(cities.length / cols);
+        const cellH = Math.max(18, Math.min(34, (MAP_BASE_H - pad * 2 - gap * (rows - 1)) / Math.max(1, rows)));
+
+        return cities.map((c, idx) => {
+          const col = idx % cols;
+          const row = Math.floor(idx / cols);
+          const x = pad + col * (cellW + gap);
+          const y = pad + row * (cellH + gap);
+          const isVisited = !!(conquestMap.state.visitedCities && conquestMap.state.visitedCities[`${prefCode}__${c.name}`]);
+          const isSelected = conquestMap.selectedCityName === c.name;
+          const stClass = isVisited ? 'visited' : 'unvisited';
+          const selClass = isSelected ? 'selected' : '';
+          return `<g onclick="onCityShapeClick('${escapeAttr(prefCode)}', '${escapeAttr(c.name)}')" style="cursor:pointer;">
+            <rect class="conquest-path ${stClass} ${selClass}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cellW.toFixed(1)}" height="${cellH.toFixed(1)}" rx="3"></rect>
+            <text x="${(x + cellW / 2).toFixed(1)}" y="${(y + cellH / 2 + 2.5).toFixed(1)}" text-anchor="middle" font-size="6.2" font-weight="700" fill="#0f172a" pointer-events="none">${escapeHtml(c.name.slice(0, 7))}</text>
+          </g>`;
+        }).join('');
+      }
+
+      return `<text x="200" y="135" text-anchor="middle" font-size="11" fill="#475569">${escapeHtml(prefName)}の市区町村データが見つかりませんでした</text>`;
+    }
+
+    function matchesAreaForSelection_(item, prefName, cityName) {
+      const hay = `${item.area || ''} ${item.title || ''} ${item.memo || ''}`.toLowerCase();
+      const pFull = String(prefName || '').toLowerCase();
+      const pShort = pFull.replace(/(都|府|県)$/, '');
+      const hasPref = hay.includes(pFull) || (pShort.length >= 2 && hay.includes(pShort));
+      if (!hasPref) return false;
+      if (!cityName) return true;
+      const cFull = String(cityName || '').toLowerCase();
+      const cShort = cFull.replace(/(市|区|町|村)$/, '');
+      return hay.includes(cFull) || (cShort.length >= 2 && hay.includes(cShort));
     }
 
     function renderConquestMap() {
@@ -3285,12 +3445,24 @@
       const wishCount = conquestMap.state.wishPrefs.length;
       const pct = Math.round((visitedCount / 47) * 100);
       const visitedCityCount = Object.values(conquestMap.state.visitedCities || {}).filter(Boolean).length;
-      const selPref = FALLBACK_PREF_MAP.find(p => p.code === conquestMap.selectedPrefCode) || FALLBACK_PREF_MAP[7];
+      const selPref = getPrefMeta_(conquestMap.selectedPrefCode);
       const selStatus = getPrefStatus_(selPref.code);
       const selMemo = (conquestMap.state.prefMemos && conquestMap.state.prefMemos[selPref.code]) || '';
-      const cities = getCitiesForPref_(selPref.code, selPref.name);
+      const cities = getCityFeaturesForPref_(selPref.code, selPref.name);
+      const isCityMap = conquestMap.mapLevel === 'pref';
       const { vbX, vbY, vbW, vbH } = getConquestViewBox_();
       const mode = conquestMap.viewMode || 'mainland';
+
+      const areaLabel = conquestMap.selectedCityName
+        ? `${selPref.name} ${conquestMap.selectedCityName}`
+        : selPref.name;
+
+      const matchedWishlist = (state.wishlist || []).filter(w => !w.done && matchesAreaForSelection_(w, selPref.name, conquestMap.selectedCityName));
+      const matchedVisited = (state.wishlist || []).filter(w => !!w.done && matchesAreaForSelection_(w, selPref.name, conquestMap.selectedCityName));
+
+      const mapInnerSvgHtml = isCityMap
+        ? buildPrefCitySvgHtml_(selPref.code, selPref.name)
+        : buildJapanSvgPathsHtml_();
 
       const trophiesHtml = TROPHY_DEFS.map(t => {
         const unlocked = t.check({ visitedPrefs: conquestMap.state.visitedPrefs, visitedCities: conquestMap.state.visitedCities });
@@ -3317,50 +3489,106 @@
         </div>
 
         <div class="box-card">
-          <h2 class="section-heading">🗺️ 日本地図（ドラッグで移動・タップで選択）</h2>
-          <div class="map-mode-bar">
-            <button type="button" class="map-mode-btn ${mode === 'mainland' ? 'active' : ''}" onclick="setMapViewMode('mainland')">🗾 本州〜九州（沖縄外拡大）</button>
-            <button type="button" class="map-mode-btn ${mode === 'current' ? 'active' : ''}" onclick="setMapViewMode('current')">📍 現在地中心</button>
-            <button type="button" class="map-mode-btn ${mode === 'all' ? 'active' : ''}" onclick="setMapViewMode('all')">🌏 全国（沖縄含む）</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <h2 class="section-heading" style="margin:0;">
+              ${isCityMap ? `🏙️ ${escapeHtml(selPref.name)} 市区町村マップ` : '🗺️ 日本地図（タップで市区町村地図へ）'}
+            </h2>
+            ${isCityMap
+              ? `<button type="button" class="btn-icon" onclick="backToJapanMap()">🗾 全国地図に戻る</button>`
+              : ''}
           </div>
+
+          ${!isCityMap ? `
+            <div class="map-mode-bar">
+              <button type="button" class="map-mode-btn ${mode === 'mainland' ? 'active' : ''}" onclick="setMapViewMode('mainland')">🗾 本州〜九州（沖縄外拡大）</button>
+              <button type="button" class="map-mode-btn ${mode === 'current' ? 'active' : ''}" onclick="setMapViewMode('current')">📍 現在地中心</button>
+              <button type="button" class="map-mode-btn ${mode === 'all' ? 'active' : ''}" onclick="setMapViewMode('all')">🌏 全国（沖縄含む）</button>
+            </div>
+          ` : ''}
+
           <div class="map-canvas-wrap">
             <div class="map-zoom-controls">
-              <button type="button" class="map-zoom-btn" onclick="adjustMapZoom(0.4)" title="拡大">＋</button>
-              <button type="button" class="map-zoom-btn" onclick="adjustMapZoom(-0.4)" title="縮小">－</button>
+              <button type="button" class="map-zoom-btn" onclick="adjustMapZoom(0.5)" title="拡大">＋</button>
+              <button type="button" class="map-zoom-btn" onclick="adjustMapZoom(-0.5)" title="縮小">－</button>
               <button type="button" class="map-zoom-btn" onclick="resetMapView()" title="リセット">1x</button>
             </div>
-            <svg id="conquestSvgEl" class="conquest-svg" viewBox="${vbX.toFixed(1)} ${vbY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}" aria-label="日本地図">
-              ${buildSvgPathsHtml_()}
+            <svg id="conquestSvgEl" class="conquest-svg" viewBox="${vbX.toFixed(1)} ${vbY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}" aria-label="制覇マップ">
+              ${mapInnerSvgHtml}
             </svg>
-            <div class="map-hint-badge">✋ ドラッグで中心地移動（拡大時にも移動可能）</div>
+            <div class="map-hint-badge">
+              ${isCityMap ? '✋ 市区町村タップで訪問切替・ドラッグで移動' : '✋ 都道府県タップで市区町村地図へ・ドラッグで移動'}
+            </div>
           </div>
+
           <div class="pref-chip-list">
-            ${FALLBACK_PREF_MAP.map(p => `<button type="button" class="pref-chip-btn ${getPrefStatus_(p.code)}" onclick="conquestMap.selectedPrefCode='${p.code}';renderConquestMap();">${escapeHtml(p.name.replace(/(都|府|県)$/, ''))}</button>`).join('')}
+            ${FALLBACK_PREF_MAP.map(p => `<button type="button" class="pref-chip-btn ${getPrefStatus_(p.code)}" onclick="openPrefCityMap('${p.code}', true)">${escapeHtml(p.name.replace(/(都|府|県)$/, ''))}</button>`).join('')}
           </div>
         </div>
 
+        <!-- 地図下部：詳細（行った場所・行きたい場所） -->
         <div class="box-card">
-          <h2 class="section-heading">📍 ${escapeHtml(selPref.name)}（${escapeHtml(selPref.region)}）</h2>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <h2 class="section-heading" style="margin:0;">📍 ${escapeHtml(areaLabel)}（${escapeHtml(selPref.region)}）</h2>
+            ${conquestMap.selectedCityName
+              ? `<button type="button" class="btn-icon" onclick="conquestMap.selectedCityName='';renderConquestMap();">都道府県全体表示</button>`
+              : ''}
+          </div>
+
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
             <button type="button" class="btn ${selStatus === 'visited' ? 'btn-primary' : 'btn-secondary'}" style="padding:8px 10px;font-size:0.8rem;" onclick="setPrefStatus('${selPref.code}','visited')">✅ 行った！</button>
             <button type="button" class="btn ${selStatus === 'wishlist' ? 'btn-primary' : 'btn-secondary'}" style="padding:8px 10px;font-size:0.8rem;" onclick="setPrefStatus('${selPref.code}','wishlist')">⭐ 行きたい</button>
             <button type="button" class="btn ${selStatus === 'unvisited' ? 'btn-primary' : 'btn-secondary'}" style="padding:8px 10px;font-size:0.8rem;" onclick="setPrefStatus('${selPref.code}','unvisited')">未訪問に戻す</button>
           </div>
-          <div class="form-group" style="margin-bottom:8px;">
+
+          <div class="form-group" style="margin-bottom:10px;">
             <label>ふたりの思い出・メモ</label>
             <div style="display:flex;gap:6px;">
               <input type="text" id="conquestPrefMemoInput" value="${escapeAttr(selMemo)}" placeholder="例：〇〇を食べた、温泉が最高だった" />
               <button type="button" class="btn btn-primary" style="flex:0 0 auto;padding:8px 12px;font-size:0.82rem;" onclick="savePrefMemo('${selPref.code}')">保存</button>
             </div>
           </div>
-          <div style="margin-top:10px;">
-            <div style="font-size:0.8rem;font-weight:700;color:var(--muted);margin-bottom:6px;">🏙️ 市区町村チェック</div>
-            ${cities.length > 0
-              ? `<div style="display:flex;flex-wrap:wrap;gap:6px;">${cities.map(c => {
-                  const checked = !!(conquestMap.state.visitedCities && conquestMap.state.visitedCities[`${selPref.code}__${c}`]);
-                  return `<label class="checkbox-label" style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:0.78rem !important;"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleCityVisited('${selPref.code}','${escapeAttr(c)}')" /><span>${escapeHtml(c)}</span></label>`;
-                }).join('')}</div>`
-              : `<div style="font-size:0.76rem;color:var(--muted);">市区町村リストを表示するには <code>./data/municipalities.json</code> を配置してください。</div>`}
+
+          ${cities.length > 0 ? `
+            <div style="margin-bottom:12px;">
+              <div style="font-size:0.8rem;font-weight:700;color:var(--muted);margin-bottom:6px;">🏙️ 市区町村（タップで絞り込み／チェックで訪問済）</div>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                ${cities.map(c => {
+                  const checked = !!(conquestMap.state.visitedCities && conquestMap.state.visitedCities[`${selPref.code}__${c.name}`]);
+                  const activeCity = conquestMap.selectedCityName === c.name;
+                  return `<span style="display:inline-flex;align-items:center;gap:4px;background:${activeCity ? '#eff6ff' : '#f8fafc'};border:1px solid ${activeCity ? '#93c5fd' : 'var(--border)'};border-radius:8px;padding:3px 7px;font-size:0.76rem;">
+                    <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleCityVisited('${selPref.code}','${escapeAttr(c.name)}')" style="width:auto;margin:0;" />
+                    <button type="button" onclick="onCityChipSelect('${selPref.code}','${escapeAttr(c.name)}')" style="background:none;border:none;padding:0;font-size:0.76rem;font-weight:${activeCity ? '700' : '400'};color:var(--text);cursor:pointer;">${escapeHtml(c.name)}</button>
+                  </span>`;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div style="border-top:1px solid var(--border);padding-top:10px;margin-top:6px;">
+            <div style="font-size:0.84rem;font-weight:700;margin-bottom:6px;">🎉 行った場所（${matchedVisited.length}件）</div>
+            ${matchedVisited.length > 0
+              ? matchedVisited.map(w => `
+                  <div class="memory-card" style="padding:9px 10px;margin-bottom:6px;">
+                    <div style="font-weight:700;font-size:0.88rem;">${escapeHtml(w.title)} ${w.visitedDate ? `<span class="visited-date-badge" style="margin-left:4px;">${escapeHtml(w.visitedDate)}</span>` : ''}</div>
+                    ${w.area ? `<div style="font-size:0.74rem;color:var(--muted);">${escapeHtml(w.area)}</div>` : ''}
+                    ${(w.visitedMemo || w.memo) ? `<div style="font-size:0.78rem;color:#334155;margin-top:3px;">${escapeHtml(w.visitedMemo || w.memo)}</div>` : ''}
+                  </div>
+                `).join('')
+              : `<div style="font-size:0.78rem;color:var(--muted);margin-bottom:8px;">このエリアの「行った場所」登録はまだありません</div>`}
+
+            <div style="font-size:0.84rem;font-weight:700;margin:10px 0 6px;">📍 行きたい場所（${matchedWishlist.length}件）</div>
+            ${matchedWishlist.length > 0
+              ? matchedWishlist.map(w => `
+                  <div class="wish-item" style="padding:8px 10px;margin-bottom:6px;">
+                    <div>
+                      <div style="font-weight:700;font-size:0.88rem;">${escapeHtml(w.title)}</div>
+                      ${w.area ? `<div style="font-size:0.74rem;color:var(--muted);">${escapeHtml(w.area)}</div>` : ''}
+                      ${w.memo ? `<div style="font-size:0.76rem;color:#475569;margin-top:2px;">${escapeHtml(w.memo)}</div>` : ''}
+                    </div>
+                    <button type="button" class="btn-go-visited" onclick="switchTab('wishlist');switchWishSubtab('want');">リストで見る</button>
+                  </div>
+                `).join('')
+              : `<div style="font-size:0.78rem;color:var(--muted);">このエリアの「行きたい場所」登録はまだありません</div>`}
           </div>
         </div>
 
@@ -3372,7 +3600,6 @@
 
       bindMapPanEvents_();
     }
-
     /* --- 予定モーダル --- */
     function openEventModal(ev = null) {
       const modal = document.getElementById('eventModal');
