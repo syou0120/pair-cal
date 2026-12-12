@@ -3221,12 +3221,13 @@
       return { x: 102, y: 12, w: 288, h: 222 };
     }
 
-    function getConquestViewBox_() {
+function getConquestViewBox_() {
       const base = getPresetViewBox_();
       const vbW = base.w / conquestMap.zoom;
       const vbH = base.h / conquestMap.zoom;
-      const maxOffsetX = Math.max(0, (base.w - vbW) / 2);
-      const maxOffsetY = Math.max(0, (base.h - vbH) / 2);
+      // 1x表示でもドラッグで地図を動かせるように余裕を持たせる
+      const maxOffsetX = base.w * 0.75;
+      const maxOffsetY = base.h * 0.75;
       const clampedPanX = Math.max(-maxOffsetX, Math.min(maxOffsetX, conquestMap.panX));
       const clampedPanY = Math.max(-maxOffsetY, Math.min(maxOffsetY, conquestMap.panY));
       conquestMap.panX = clampedPanX;
@@ -3259,7 +3260,7 @@
       applySvgViewBox_();
     }
 
-    function bindMapPanEvents_() {
+function bindMapPanEvents_() {
       const svg = document.getElementById('conquestSvgEl');
       if (!svg) return;
 
@@ -3271,12 +3272,13 @@
         svg.classList.add('dragging');
       };
 
-      const onPointerMove = (clientX, clientY) => {
+      const onPointerMove = (clientX, clientY, e = null) => {
         if (!conquestMap.dragging) return;
         const dxPx = clientX - conquestMap.lastClientX;
         const dyPx = clientY - conquestMap.lastClientY;
         if (Math.hypot(dxPx, dyPx) > 4) {
           conquestMap.movedDuringDrag = true;
+          if (e && e.cancelable) e.preventDefault();
         }
         conquestMap.lastClientX = clientX;
         conquestMap.lastClientY = clientY;
@@ -3302,8 +3304,8 @@
         if (e.button !== 0) return;
         onPointerDown(e.clientX, e.clientY);
       };
-      window.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
-      window.addEventListener('mouseup', onPointerUp);
+      window.onmousemove = (e) => onPointerMove(e.clientX, e.clientY, e);
+      window.onmouseup = onPointerUp;
 
       svg.ontouchstart = (e) => {
         if (e.touches.length === 1) {
@@ -3312,13 +3314,12 @@
       };
       svg.ontouchmove = (e) => {
         if (e.touches.length === 1 && conquestMap.dragging) {
-          onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+          onPointerMove(e.touches[0].clientX, e.touches[0].clientY, e);
         }
       };
       svg.ontouchend = onPointerUp;
       svg.ontouchcancel = onPointerUp;
     }
-
     function projectGeoJsonFeatures_(features, pad = 12) {
       let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
       const collectCoords = (coords) => {
