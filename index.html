@@ -2956,7 +2956,7 @@
       return 'mainland';
     }
 
-    let conquestMap = {
+ let conquestMap = {
       prefGeo: null,
       cityGeo: null,
       mapLevel: 'japan',
@@ -2970,7 +2970,7 @@
       movedDuringDrag: false,
       lastClientX: 0,
       lastClientY: 0,
-      state: { visitedPrefs: [], wishPrefs: [], visitedCities: {}, prefMemos: {} }
+      state: { visitedPrefs: [], wishPrefs: [], visitedCities: {}, wishCities: {}, prefMemos: {} }
     };
 
     function loadLocalConquestState_() {
@@ -2981,6 +2981,7 @@
             visitedPrefs: Array.isArray(raw.visitedPrefs) ? raw.visitedPrefs : [],
             wishPrefs: Array.isArray(raw.wishPrefs) ? raw.wishPrefs : [],
             visitedCities: raw.visitedCities && typeof raw.visitedCities === 'object' ? raw.visitedCities : {},
+            wishCities: raw.wishCities && typeof raw.wishCities === 'object' ? raw.wishCities : {},
             prefMemos: raw.prefMemos && typeof raw.prefMemos === 'object' ? raw.prefMemos : {}
           };
         }
@@ -2999,6 +3000,7 @@
         visitedPrefs: Array.isArray(remote.visitedPrefs) ? remote.visitedPrefs : conquestMap.state.visitedPrefs,
         wishPrefs: Array.isArray(remote.wishPrefs) ? remote.wishPrefs : conquestMap.state.wishPrefs,
         visitedCities: remote.visitedCities && typeof remote.visitedCities === 'object' ? remote.visitedCities : conquestMap.state.visitedCities,
+        wishCities: remote.wishCities && typeof remote.wishCities === 'object' ? remote.wishCities : (conquestMap.state.wishCities || {}),
         prefMemos: remote.prefMemos && typeof remote.prefMemos === 'object' ? remote.prefMemos : conquestMap.state.prefMemos
       };
       syncConquestWithWishlist_(false);
@@ -3073,9 +3075,10 @@
       return Array.from(matched);
     }
 
-    function syncConquestWithWishlist_(shouldSave = true) {
+function syncConquestWithWishlist_(shouldSave = true) {
       const list = Array.isArray(state.wishlist) ? state.wishlist : [];
       if (!list.length) return;
+      if (!conquestMap.state.wishCities) conquestMap.state.wishCities = {};
       let changed = false;
 
       list.forEach(item => {
@@ -3084,6 +3087,10 @@
         if (!prefCodes.length) return;
 
         prefCodes.forEach(code => {
+          const prefName = getPrefMeta_(code).name;
+          const cities = getCityFeaturesForPref_(code, prefName);
+          const hayLower = text.toLowerCase();
+
           if (item.done) {
             if (!conquestMap.state.visitedPrefs.includes(code)) {
               conquestMap.state.visitedPrefs.push(code);
@@ -3093,9 +3100,6 @@
               conquestMap.state.wishPrefs = conquestMap.state.wishPrefs.filter(c => c !== code);
               changed = true;
             }
-            const prefName = getPrefMeta_(code).name;
-            const cities = getCityFeaturesForPref_(code, prefName);
-            const hayLower = text.toLowerCase();
             cities.forEach(c => {
               const cFull = String(c.name || '').toLowerCase();
               const cShort = cFull.replace(/(市|区|町|村)$/, '');
@@ -3103,6 +3107,10 @@
                 const key = `${code}__${c.name}`;
                 if (!conquestMap.state.visitedCities[key]) {
                   conquestMap.state.visitedCities[key] = true;
+                  changed = true;
+                }
+                if (conquestMap.state.wishCities[key]) {
+                  delete conquestMap.state.wishCities[key];
                   changed = true;
                 }
               }
@@ -3113,6 +3121,17 @@
               conquestMap.state.wishPrefs.push(code);
               changed = true;
             }
+            cities.forEach(c => {
+              const cFull = String(c.name || '').toLowerCase();
+              const cShort = cFull.replace(/(市|区|町|村)$/, '');
+              if ((cFull && hayLower.includes(cFull)) || (cShort.length >= 2 && hayLower.includes(cShort))) {
+                const key = `${code}__${c.name}`;
+                if (!conquestMap.state.visitedCities[key] && !conquestMap.state.wishCities[key]) {
+                  conquestMap.state.wishCities[key] = true;
+                  changed = true;
+                }
+              }
+            });
           }
         });
       });
@@ -3505,9 +3524,11 @@ function buildPrefCitySvgHtml_(prefCode, prefName) {
       if (geoCities.length > 0) {
         const { geomToD } = projectGeoJsonFeatures_(geoCities, 14, prefCode === '13');
         return geoCities.map(c => {
-          const isVisited = !!(conquestMap.state.visitedCities && conquestMap.state.visitedCities[`${prefCode}__${c.name}`]);
+          const key = `${prefCode}__${c.name}`;
+          const isVisited = !!(conquestMap.state.visitedCities && conquestMap.state.visitedCities[key]);
+          const isWish = !!(conquestMap.state.wishCities && conquestMap.state.wishCities[key]);
           const isSelected = conquestMap.selectedCityName === c.name;
-          const stClass = isVisited ? 'visited' : 'unvisited';
+          const stClass = isVisited ? 'visited' : (isWish ? 'wishlist' : 'unvisited');
           const selClass = isSelected ? 'selected' : '';
           const d = geomToD(c.geometry);
           return `<path class="conquest-path ${stClass} ${selClass}" d="${d}" onclick="onCityShapeClick('${escapeAttr(prefCode)}', '${escapeAttr(c.name)}')"><title>${escapeHtml(c.name)}（タップで訪問切替）</title></path>`;
