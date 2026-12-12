@@ -3037,16 +3037,20 @@
       { code: '47', keywords: ['美ら海水族館', '国際通り', '那覇市'] }
     ];
 
-    function findPrefCodesInText_(text) {
+function findPrefCodesInText_(text) {
       const hay = String(text || '').toLowerCase();
       if (!hay.trim()) return [];
       const matched = new Set();
+
+      // 「東京都」という単語を一時的に除いた文字列も用意（東「京都」の誤爆防止）
+      const hayWithoutTokyo = hay.replace(/東京都/g, '');
 
       // 1. 都道府県名（フルネーム・短縮名）
       FALLBACK_PREF_MAP.forEach(p => {
         const full = p.name.toLowerCase();
         const short = p.name.replace(/(都|府|県)$/, '').toLowerCase();
-        if (hay.includes(full) || (short.length >= 2 && hay.includes(short))) {
+        const targetHay = (p.code === '26') ? hayWithoutTokyo : hay;
+        if (hay.includes(full) || (short.length >= 2 && targetHay.includes(short))) {
           matched.add(p.code);
         }
       });
