@@ -3426,21 +3426,16 @@
       svg.ontouchcancel = onPointerUp;
     }
 
-function projectGeoJsonFeatures_(features, pad = 12) {
+function projectGeoJsonFeatures_(features, pad = 12, excludeTokyoIslands = false) {
       let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
-
-      // 東京都の小笠原諸島など極端に離れた離島で本土が豆粒になるのを防ぐため、緯度34.5度未満の遠隔離島はバウンディング計算から除外（描画自体はされる）
-      const isTokyoOgasawara = features.some(f => {
-        const p = (f && f.properties) || {};
-        return String(p.pref || p.N03_001 || '').includes('東京') && String(p.name || p.N03_004 || '').includes('小笠原');
-      });
 
       const collectCoords = (coords) => {
         if (!Array.isArray(coords)) return;
         if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
           const lon = coords[0];
           const lat = coords[1];
-          if (isTokyoOgasawara && (lat < 34.8 || lon > 140.2)) return;
+          // 東京都の伊豆諸島・小笠原諸島（緯度35.0未満または経度140.1超）を枠計算から除外
+          if (excludeTokyoIslands && (lat < 35.0 || lon > 140.1)) return;
           minLon = Math.min(minLon, lon); maxLon = Math.max(maxLon, lon);
           minLat = Math.min(minLat, lat); maxLat = Math.max(maxLat, lat);
         } else {
@@ -3504,11 +3499,11 @@ function projectGeoJsonFeatures_(features, pad = 12) {
       }).join('');
     }
 
-    function buildPrefCitySvgHtml_(prefCode, prefName) {
+function buildPrefCitySvgHtml_(prefCode, prefName) {
       const cities = getCityFeaturesForPref_(prefCode, prefName);
       const geoCities = cities.filter(c => c.geometry);
       if (geoCities.length > 0) {
-        const { geomToD } = projectGeoJsonFeatures_(geoCities, 14);
+        const { geomToD } = projectGeoJsonFeatures_(geoCities, 14, prefCode === '13');
         return geoCities.map(c => {
           const isVisited = !!(conquestMap.state.visitedCities && conquestMap.state.visitedCities[`${prefCode}__${c.name}`]);
           const isSelected = conquestMap.selectedCityName === c.name;
@@ -3518,34 +3513,6 @@ function projectGeoJsonFeatures_(features, pad = 12) {
           return `<path class="conquest-path ${stClass} ${selClass}" d="${d}" onclick="onCityShapeClick('${escapeAttr(prefCode)}', '${escapeAttr(c.name)}')"><title>${escapeHtml(c.name)}（タップで訪問切替）</title></path>`;
         }).join('');
       }
-
-      if (cities.length > 0) {
-        const cols = 4;
-        const gap = 4;
-        const pad = 12;
-        const cellW = (MAP_BASE_W - pad * 2 - gap * (cols - 1)) / cols;
-        const rows = Math.ceil(cities.length / cols);
-        const cellH = Math.max(18, Math.min(34, (MAP_BASE_H - pad * 2 - gap * (rows - 1)) / Math.max(1, rows)));
-
-        return cities.map((c, idx) => {
-          const col = idx % cols;
-          const row = Math.floor(idx / cols);
-          const x = pad + col * (cellW + gap);
-          const y = pad + row * (cellH + gap);
-          const isVisited = !!(conquestMap.state.visitedCities && conquestMap.state.visitedCities[`${prefCode}__${c.name}`]);
-          const isSelected = conquestMap.selectedCityName === c.name;
-          const stClass = isVisited ? 'visited' : 'unvisited';
-          const selClass = isSelected ? 'selected' : '';
-          return `<g onclick="onCityShapeClick('${escapeAttr(prefCode)}', '${escapeAttr(c.name)}')" style="cursor:pointer;">
-            <rect class="conquest-path ${stClass} ${selClass}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cellW.toFixed(1)}" height="${cellH.toFixed(1)}" rx="3"></rect>
-            <text x="${(x + cellW / 2).toFixed(1)}" y="${(y + cellH / 2 + 2.5).toFixed(1)}" text-anchor="middle" font-size="6.2" font-weight="700" fill="#0f172a" pointer-events="none">${escapeHtml(c.name.slice(0, 7))}</text>
-          </g>`;
-        }).join('');
-      }
-
-      return `<text x="200" y="135" text-anchor="middle" font-size="11" fill="#475569">${escapeHtml(prefName)}の市区町村データが見つかりませんでした</text>`;
-    }
-
     function matchesAreaForSelection_(item, prefName, cityName) {
       const text = `${item.area || ''} ${item.title || ''} ${item.memo || ''}`;
       const hay = text.toLowerCase();
