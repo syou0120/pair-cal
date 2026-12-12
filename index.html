@@ -3168,19 +3168,23 @@
       return city || ward || '';
     }
 
-    function getCityFeaturesForPref_(code, prefName) {
+ function getCityFeaturesForPref_(code, prefName) {
       const cg = conquestMap.cityGeo;
       if (!cg) return [];
-      const shortName = prefName.replace(/(都|府|県)$/, '');
+      const cleanPref = prefName.replace(/(都|府|県)$/, '');
 
       if (Array.isArray(cg.features)) {
         return cg.features
           .map((f, idx) => {
             const props = (f && f.properties) || {};
             const pCode = resolvePrefCodeFromProps_(props, props.pref || props.prefecture || '');
-            const pMatch = pCode === code ||
-              String(props.pref || props.prefecture || props.N03_001 || '').includes(shortName);
+            const rawPrefStr = String(props.pref || props.prefecture || props.N03_001 || '').trim();
+            // 都道府県コード一致、または都道府県名の完全一致（「東京都」に「京都」が誤爆しないようにする）
+            const pMatch = pCode
+              ? (pCode === code)
+              : (rawPrefStr === prefName || rawPrefStr === cleanPref);
             if (!pMatch) return null;
+
             const cName = resolveCityNameFromProps_(props);
             if (!cName) return null;
             const cCode = String(props.code || props.cityCode || props.N03_007 || `${code}_${idx}`);
@@ -3422,18 +3426,32 @@
       svg.ontouchcancel = onPointerUp;
     }
 
-    function projectGeoJsonFeatures_(features, pad = 12) {
+function projectGeoJsonFeatures_(features, pad = 12) {
       let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
+
+      // 東京都の小笠原諸島など極端に離れた離島で本土が豆粒になるのを防ぐため、緯度34.5度未満の遠隔離島はバウンディング計算から除外（描画自体はされる）
+      const isTokyoOgasawara = features.some(f => {
+        const p = (f && f.properties) || {};
+        return String(p.pref || p.N03_001 || '').includes('東京') && String(p.name || p.N03_004 || '').includes('小笠原');
+      });
+
       const collectCoords = (coords) => {
         if (!Array.isArray(coords)) return;
         if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
-          minLon = Math.min(minLon, coords[0]); maxLon = Math.max(maxLon, coords[0]);
-          minLat = Math.min(minLat, coords[1]); maxLat = Math.max(maxLat, coords[1]);
+          const lon = coords[0];
+          const lat = coords[1];
+          if (isTokyoOgasawara && (lat < 34.8 || lon > 140.2)) return;
+          minLon = Math.min(minLon, lon); maxLon = Math.max(maxLon, lon);
+          minLat = Math.min(minLat, lat); maxLat = Math.max(maxLat, lat);
         } else {
           coords.forEach(collectCoords);
         }
       };
       features.forEach(f => f.geometry && collectCoords(f.geometry.coordinates));
+
+      if (!isFinite(minLon)) {
+        minLon = 138.9; maxLon = 139.95; minLat = 35.5; maxLat = 35.9;
+      }
 
       const spanLon = Math.max(0.0001, maxLon - minLon);
       const spanLat = Math.max(0.0001, maxLat - minLat);
