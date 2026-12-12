@@ -3513,6 +3513,33 @@ function buildPrefCitySvgHtml_(prefCode, prefName) {
           return `<path class="conquest-path ${stClass} ${selClass}" d="${d}" onclick="onCityShapeClick('${escapeAttr(prefCode)}', '${escapeAttr(c.name)}')"><title>${escapeHtml(c.name)}（タップで訪問切替）</title></path>`;
         }).join('');
       }
+
+      if (cities.length > 0) {
+        const cols = 4;
+        const gap = 4;
+        const pad = 12;
+        const cellW = (MAP_BASE_W - pad * 2 - gap * (cols - 1)) / cols;
+        const rows = Math.ceil(cities.length / cols);
+        const cellH = Math.max(18, Math.min(34, (MAP_BASE_H - pad * 2 - gap * (rows - 1)) / Math.max(1, rows)));
+
+        return cities.map((c, idx) => {
+          const col = idx % cols;
+          const row = Math.floor(idx / cols);
+          const x = pad + col * (cellW + gap);
+          const y = pad + row * (cellH + gap);
+          const isVisited = !!(conquestMap.state.visitedCities && conquestMap.state.visitedCities[`${prefCode}__${c.name}`]);
+          const isSelected = conquestMap.selectedCityName === c.name;
+          const stClass = isVisited ? 'visited' : 'unvisited';
+          const selClass = isSelected ? 'selected' : '';
+          return `<g onclick="onCityShapeClick('${escapeAttr(prefCode)}', '${escapeAttr(c.name)}')" style="cursor:pointer;">
+            <rect class="conquest-path ${stClass} ${selClass}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cellW.toFixed(1)}" height="${cellH.toFixed(1)}" rx="3"></rect>
+            <text x="${(x + cellW / 2).toFixed(1)}" y="${(y + cellH / 2 + 2.5).toFixed(1)}" text-anchor="middle" font-size="6.2" font-weight="700" fill="#0f172a" pointer-events="none">${escapeHtml(c.name.slice(0, 7))}</text>
+          </g>`;
+        }).join('');
+      }
+
+      return `<text x="200" y="135" text-anchor="middle" font-size="11" fill="#475569">${escapeHtml(prefName)}の市区町村データが見つかりませんでした</text>`;
+    }
     function matchesAreaForSelection_(item, prefName, cityName) {
       const text = `${item.area || ''} ${item.title || ''} ${item.memo || ''}`;
       const hay = text.toLowerCase();
