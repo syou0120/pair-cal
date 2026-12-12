@@ -378,6 +378,17 @@
     .event-title { font-weight: 700; font-size: 0.95rem; }
     .event-memo { font-size: 0.8rem; color: var(--muted); margin-top: 4px; white-space: pre-wrap; }
     .empty-msg { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 14px 0; }
+    .error-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
 
     /* サブページ共通（行きたい／ごはん／連絡事項／制覇マップ） */
     .page-section {
@@ -705,11 +716,17 @@
       border: 1px solid #bae6fd;
       border-radius: 12px;
       overflow: hidden;
+      touch-action: none;
+      user-select: none;
     }
     .conquest-svg {
       width: 100%;
       height: 270px;
       display: block;
+      cursor: grab;
+    }
+    .conquest-svg.dragging {
+      cursor: grabbing;
     }
     .conquest-path {
       stroke: #ffffff;
@@ -739,6 +756,18 @@
       background: rgba(255,255,255,0.92);
       font-weight: 700;
       cursor: pointer;
+    }
+    .map-hint-badge {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #fff;
+      font-size: 0.68rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      pointer-events: none;
+      z-index: 5;
     }
     .pref-chip-list {
       display: flex;
@@ -1090,7 +1119,12 @@
     </div>
   </section>
 
-  <!-- タブ3: 今夜の晩御飯（ごはんタブ） -->
+  <!-- タブ3: 制覇マップ -->
+  <section id="tab-map" class="tab-view">
+    <div id="conquestMapContainer" class="page-section"></div>
+  </section>
+
+  <!-- タブ4: 今夜の晩御飯（ごはんタブ） -->
   <section id="tab-dinner" class="tab-view">
     <div class="page-section">
       <div class="box-card">
@@ -1122,7 +1156,7 @@
     </div>
   </section>
 
-  <!-- タブ4: 連絡事項 -->
+  <!-- タブ5: 連絡事項 -->
   <section id="tab-notes" class="tab-view">
     <div class="page-section">
       <div class="box-card">
@@ -1141,11 +1175,6 @@
     </div>
   </section>
 
-  <!-- タブ5: 制覇マップ -->
-  <section id="tab-map" class="tab-view">
-    <div id="conquestMapContainer" class="page-section"></div>
-  </section>
-
   <button id="fabBtn" class="fab" onclick="openEventModal()">＋</button>
 
   <nav class="bottom-nav">
@@ -1157,6 +1186,10 @@
       <span class="nav-icon">📍</span>
       <span>行きたい</span>
     </button>
+    <button class="nav-btn" data-tab="map" onclick="switchTab('map')">
+      <span class="nav-icon">🗺️</span>
+      <span>制覇マップ</span>
+    </button>
     <button class="nav-btn" data-tab="dinner" onclick="switchTab('dinner')">
       <span class="nav-icon">🍳</span>
       <span>ごはん</span>
@@ -1164,10 +1197,6 @@
     <button class="nav-btn" data-tab="notes" onclick="switchTab('notes')">
       <span class="nav-icon">💬</span>
       <span>連絡事項</span>
-    </button>
-    <button class="nav-btn" data-tab="map" onclick="switchTab('map')">
-      <span class="nav-icon">🗺️</span>
-      <span>制覇マップ</span>
     </button>
   </nav>
 
@@ -1350,9 +1379,9 @@
     const TAB_TITLES = {
       calendar: '📅 ふたりスケジュール',
       wishlist: '📍 行きたい・行った場所',
+      map: '🗺️ ふたり制覇マップ',
       dinner: '🍳 今夜の晩御飯',
-      notes: '💬 連絡事項',
-      map: '🗺️ ふたり制覇マップ'
+      notes: '💬 連絡事項'
     };
 
     function loadSavedFilters() {
@@ -1980,6 +2009,15 @@
     }
 
     /* --- 今夜の晩御飯・献立AI --- */
+    function renderDinnerError_(msg) {
+      const resBox = document.getElementById('dinnerResults');
+      const isModel404 = /gemini-2\.0-flash|NOT_FOUND|404/i.test(String(msg || ''));
+      const hint = isModel404
+        ? '\n\n💡 対処法：GAS側の Gemini モデル指定が旧版（gemini-2.0-flash）になっているためエラーが出ています。GASスクリプトのモデル名を gemini-3.8-flash に更新してください。'
+        : '';
+      resBox.innerHTML = `<div class="error-box">⚠️ 献立AIエラー\n${escapeHtml(msg || '取得できませんでした')}${escapeHtml(hint)}</div>`;
+    }
+
     async function runDinnerPick(isRefresh = false) {
       const mood = document.getElementById('dinnerMood').value;
       const ingredients = document.getElementById('dinnerIngredients').value.trim();
@@ -2005,7 +2043,7 @@
         });
         const data = await res.json();
         if (data.status !== 'ok') {
-          resBox.innerHTML = `<div class="empty-msg">${escapeHtml(data.message || '取得できませんでした')}</div>`;
+          renderDinnerError_(data.message || '取得できませんでした');
           return;
         }
         state.dinnerSuggestions = data.menus || [];
@@ -2014,7 +2052,7 @@
         renderDinnerSuggestions();
       } catch (e) {
         console.error(e);
-        resBox.innerHTML = `<div class="empty-msg">通信エラーが発生しました</div>`;
+        renderDinnerError_(`通信エラーが発生しました: ${e && e.message ? e.message : e}`);
       }
     }
 
@@ -2822,8 +2860,10 @@
       }
     }
 
-    /* --- 制覇マップ（都道府県＆市区町村＋トロフィー） --- */
+    /* --- 制覇マップ（都道府県＆市区町村＋トロフィー＋ドラッグパン） --- */
     const CONQUEST_STORAGE_KEY = 'couple_conquest_state_v1';
+    const MAP_BASE_W = 400;
+    const MAP_BASE_H = 270;
     const FALLBACK_PREF_MAP = [
       { code:'01', name:'北海道', region:'北海道', x:305, y:18, w:76, h:46 },
       { code:'02', name:'青森県', region:'東北', x:305, y:74, w:34, h:18 },
@@ -2887,6 +2927,12 @@
       cityGeo: null,
       selectedPrefCode: '08',
       zoom: 1,
+      panX: 0,
+      panY: 0,
+      dragging: false,
+      movedDuringDrag: false,
+      lastClientX: 0,
+      lastClientY: 0,
       state: { visitedPrefs: [], wishPrefs: [], visitedCities: {}, prefMemos: {} }
     };
 
@@ -2989,8 +3035,106 @@
       renderConquestMap();
     }
 
+    function getConquestViewBox_() {
+      const vbW = MAP_BASE_W / conquestMap.zoom;
+      const vbH = MAP_BASE_H / conquestMap.zoom;
+      const maxOffsetX = Math.max(0, (MAP_BASE_W - vbW) / 2);
+      const maxOffsetY = Math.max(0, (MAP_BASE_H - vbH) / 2);
+      const clampedPanX = Math.max(-maxOffsetX, Math.min(maxOffsetX, conquestMap.panX));
+      const clampedPanY = Math.max(-maxOffsetY, Math.min(maxOffsetY, conquestMap.panY));
+      conquestMap.panX = clampedPanX;
+      conquestMap.panY = clampedPanY;
+      const vbX = (MAP_BASE_W - vbW) / 2 - clampedPanX;
+      const vbY = (MAP_BASE_H - vbH) / 2 - clampedPanY;
+      return { vbX, vbY, vbW, vbH };
+    }
+
+    function applySvgViewBox_() {
+      const svg = document.getElementById('conquestSvgEl');
+      if (!svg) return;
+      const { vbX, vbY, vbW, vbH } = getConquestViewBox_();
+      svg.setAttribute('viewBox', `${vbX.toFixed(1)} ${vbY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}`);
+    }
+
     function adjustMapZoom(delta) {
-      conquestMap.zoom = Math.max(0.8, Math.min(2.4, Number((conquestMap.zoom + delta).toFixed(1))));
+      conquestMap.zoom = Math.max(1, Math.min(3.5, Number((conquestMap.zoom + delta).toFixed(2))));
+      if (conquestMap.zoom === 1) {
+        conquestMap.panX = 0;
+        conquestMap.panY = 0;
+      }
+      applySvgViewBox_();
+    }
+
+    function resetMapView() {
+      conquestMap.zoom = 1;
+      conquestMap.panX = 0;
+      conquestMap.panY = 0;
+      applySvgViewBox_();
+    }
+
+    function bindMapPanEvents_() {
+      const svg = document.getElementById('conquestSvgEl');
+      if (!svg) return;
+
+      const onPointerDown = (clientX, clientY) => {
+        conquestMap.dragging = true;
+        conquestMap.movedDuringDrag = false;
+        conquestMap.lastClientX = clientX;
+        conquestMap.lastClientY = clientY;
+        svg.classList.add('dragging');
+      };
+
+      const onPointerMove = (clientX, clientY) => {
+        if (!conquestMap.dragging) return;
+        const dxPx = clientX - conquestMap.lastClientX;
+        const dyPx = clientY - conquestMap.lastClientY;
+        if (Math.hypot(dxPx, dyPx) > 4) {
+          conquestMap.movedDuringDrag = true;
+        }
+        conquestMap.lastClientX = clientX;
+        conquestMap.lastClientY = clientY;
+
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const { vbW, vbH } = getConquestViewBox_();
+        const scaleX = vbW / rect.width;
+        const scaleY = vbH / rect.height;
+
+        conquestMap.panX += dxPx * scaleX;
+        conquestMap.panY += dyPx * scaleY;
+        applySvgViewBox_();
+      };
+
+      const onPointerUp = () => {
+        conquestMap.dragging = false;
+        svg.classList.remove('dragging');
+        setTimeout(() => { conquestMap.movedDuringDrag = false; }, 0);
+      };
+
+      svg.onmousedown = (e) => {
+        if (e.button !== 0) return;
+        onPointerDown(e.clientX, e.clientY);
+      };
+      window.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onPointerUp);
+
+      svg.ontouchstart = (e) => {
+        if (e.touches.length === 1) {
+          onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      };
+      svg.ontouchmove = (e) => {
+        if (e.touches.length === 1 && conquestMap.dragging) {
+          onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      };
+      svg.ontouchend = onPointerUp;
+      svg.ontouchcancel = onPointerUp;
+    }
+
+    function selectPrefFromMap_(code) {
+      if (conquestMap.movedDuringDrag) return;
+      conquestMap.selectedPrefCode = code;
       renderConquestMap();
     }
 
@@ -3020,13 +3164,13 @@
           let d = '';
           if (f.geometry.type === 'Polygon') d = f.geometry.coordinates.map(ringToD).join(' ');
           else if (f.geometry.type === 'MultiPolygon') d = f.geometry.coordinates.map(poly => poly.map(ringToD).join(' ')).join(' ');
-          return `<path class="conquest-path ${st} ${sel}" d="${d}" onclick="conquestMap.selectedPrefCode='${escapeAttr(code)}';renderConquestMap();"><title>${escapeHtml(name)}</title></path>`;
+          return `<path class="conquest-path ${st} ${sel}" d="${d}" onclick="selectPrefFromMap_('${escapeAttr(code)}')"><title>${escapeHtml(name)}</title></path>`;
         }).join('');
       }
       return FALLBACK_PREF_MAP.map(p => {
         const st = getPrefStatus_(p.code);
         const sel = p.code === conquestMap.selectedPrefCode ? 'selected' : '';
-        return `<g onclick="conquestMap.selectedPrefCode='${p.code}';renderConquestMap();" style="cursor:pointer;">
+        return `<g onclick="selectPrefFromMap_('${p.code}')" style="cursor:pointer;">
           <rect class="conquest-path ${st} ${sel}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="3"></rect>
           <text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + 3}" text-anchor="middle" font-size="6.2" font-weight="700" fill="#0f172a" pointer-events="none">${escapeHtml(p.name.replace(/(都|府|県)$/, ''))}</text>
         </g>`;
@@ -3057,10 +3201,7 @@
       const selStatus = getPrefStatus_(selPref.code);
       const selMemo = (conquestMap.state.prefMemos && conquestMap.state.prefMemos[selPref.code]) || '';
       const cities = getCitiesForPref_(selPref.code, selPref.name);
-      const vbW = 400 / conquestMap.zoom;
-      const vbH = 270 / conquestMap.zoom;
-      const vbX = (400 - vbW) / 2;
-      const vbY = (270 - vbH) / 2;
+      const { vbX, vbY, vbW, vbH } = getConquestViewBox_();
 
       const trophiesHtml = TROPHY_DEFS.map(t => {
         const unlocked = t.check({ visitedPrefs: conquestMap.state.visitedPrefs, visitedCities: conquestMap.state.visitedCities });
@@ -3087,16 +3228,17 @@
         </div>
 
         <div class="box-card">
-          <h2 class="section-heading">🗺️ 日本地図（タップで選択）</h2>
+          <h2 class="section-heading">🗺️ 日本地図（ドラッグで移動・タップで選択）</h2>
           <div class="map-canvas-wrap">
             <div class="map-zoom-controls">
-              <button type="button" class="map-zoom-btn" onclick="adjustMapZoom(0.2)" title="拡大">＋</button>
-              <button type="button" class="map-zoom-btn" onclick="adjustMapZoom(-0.2)" title="縮小">－</button>
-              <button type="button" class="map-zoom-btn" onclick="conquestMap.zoom=1;renderConquestMap();" title="リセット">1x</button>
+              <button type="button" class="map-zoom-btn" onclick="adjustMapZoom(0.4)" title="拡大">＋</button>
+              <button type="button" class="map-zoom-btn" onclick="adjustMapZoom(-0.4)" title="縮小">－</button>
+              <button type="button" class="map-zoom-btn" onclick="resetMapView()" title="リセット">1x</button>
             </div>
-            <svg class="conquest-svg" viewBox="${vbX.toFixed(1)} ${vbY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}" aria-label="日本地図">
+            <svg id="conquestSvgEl" class="conquest-svg" viewBox="${vbX.toFixed(1)} ${vbY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}" aria-label="日本地図">
               ${buildSvgPathsHtml_()}
             </svg>
+            <div class="map-hint-badge">✋ ドラッグで中心地移動（拡大時にも移動可能）</div>
           </div>
           <div class="pref-chip-list">
             ${FALLBACK_PREF_MAP.map(p => `<button type="button" class="pref-chip-btn ${getPrefStatus_(p.code)}" onclick="conquestMap.selectedPrefCode='${p.code}';renderConquestMap();">${escapeHtml(p.name.replace(/(都|府|県)$/, ''))}</button>`).join('')}
@@ -3133,6 +3275,8 @@
           <div class="trophy-grid">${trophiesHtml}</div>
         </div>
       `;
+
+      bindMapPanEvents_();
     }
 
     /* --- 予定モーダル --- */
