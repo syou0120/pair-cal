@@ -377,7 +377,7 @@
 
     .event-title { font-weight: 700; font-size: 0.95rem; }
     .event-memo { font-size: 0.8rem; color: var(--muted); margin-top: 4px; white-space: pre-wrap; }
-    .empty-msg { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 14px 0; }
+    .empty-msg { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 14px 0; line-height: 1.6; }
     .error-box {
       background: #fef2f2;
       border: 1px solid #fecaca;
@@ -710,6 +710,29 @@
     .map-swatch.visited { background: #10b981; border-color: #047857; }
     .map-swatch.wishlist { background: #fde047; border-color: #ca8a04; }
     .map-swatch.unvisited { background: #e2e8f0; border-color: #94a3b8; }
+
+    .map-mode-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .map-mode-btn {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .map-mode-btn.active {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: var(--primary);
+    }
+
     .map-canvas-wrap {
       position: relative;
       background: #f0f9ff;
@@ -1151,7 +1174,7 @@
       </div>
 
       <div id="dinnerResults">
-        <div class="empty-msg">ボタンを押すと、主菜・副菜・汁物の献立をランダムで3パターン提案します！</div>
+        <div class="empty-msg">ボタンを押すと、主菜・副菜・汁物の献立をランダムで3パターン提案します！<br /><span style="font-size:0.74rem;">※AI生成のため通常5〜12秒ほどかかります</span></div>
       </div>
     </div>
   </section>
@@ -1409,7 +1432,8 @@
       aiSuggestions: [],
       dinnerSuggestions: [],
       holidays: {},
-      weatherByDate: {}
+      weatherByDate: {},
+      location: null
     };
 
     let currentVisitedPhotos = [];
@@ -1604,10 +1628,11 @@
           renderDayEvents();
           renderWishlist();
           renderNotes();
-          if (state.activeTab === 'map') renderConquestMap();
           if (data.location) {
+            state.location = data.location;
             fetchWeather(data.location.lat, data.location.lon);
           }
+          if (state.activeTab === 'map') renderConquestMap();
           if (notify) showToast('最新データを読み込みました');
           return true;
         }
@@ -2027,7 +2052,7 @@
         : [];
 
       const resBox = document.getElementById('dinnerResults');
-      resBox.innerHTML = `<div class="empty-msg">${isRefresh ? '別の献立を考えています...' : '今夜の献立を考えています...'}</div>`;
+      resBox.innerHTML = `<div class="empty-msg">${isRefresh ? '別の献立を考えています...' : '今夜の献立を考えています...'}<br /><span style="font-size:0.74rem;">AI生成中のため通常5〜12秒ほどかかります</span></div>`;
 
       try {
         const res = await fetch(GAS_URL, {
@@ -2860,8 +2885,9 @@
       }
     }
 
-    /* --- 制覇マップ（都道府県＆市区町村＋トロフィー＋ドラッグパン） --- */
+    /* --- 制覇マップ（都道府県＆市区町村＋トロフィー＋ドラッグパン＋表示モード切替） --- */
     const CONQUEST_STORAGE_KEY = 'couple_conquest_state_v1';
+    const MAP_MODE_STORAGE_KEY = 'couple_conquest_view_mode_v1';
     const MAP_BASE_W = 400;
     const MAP_BASE_H = 270;
     const FALLBACK_PREF_MAP = [
@@ -2922,10 +2948,19 @@
       { id: 'muni_10', icon: '🏙️', title: 'まちあるき10', desc: '10市区町村を訪問', check: (s) => Object.keys(s.visitedCities || {}).filter(k => s.visitedCities[k]).length >= 10 }
     ];
 
+    function loadMapViewMode_() {
+      try {
+        const m = localStorage.getItem(MAP_MODE_STORAGE_KEY);
+        if (['mainland', 'current', 'all'].includes(m)) return m;
+      } catch (e) {}
+      return 'mainland';
+    }
+
     let conquestMap = {
       prefGeo: null,
       cityGeo: null,
       selectedPrefCode: '08',
+      viewMode: loadMapViewMode_(), // 'mainland'（沖縄外拡大・デフォルト）, 'current'（現在地中心）, 'all'（全国）
       zoom: 1,
       panX: 0,
       panY: 0,
@@ -3035,17 +3070,70 @@
       renderConquestMap();
     }
 
+    /* 地図表示モード（本州〜九州拡大 / 現在地中心 / 全国） */
+    function setMapViewMode(mode) {
+      if (!['mainland', 'current', 'all'].includes(mode)) return;
+      conquestMap.viewMode = mode;
+      conquestMap.zoom = 1;
+      conquestMap.panX = 0;
+      conquestMap.panY = 0;
+      try {
+        localStorage.setItem(MAP_MODE_STORAGE_KEY, mode);
+      } catch (e) {}
+
+      if (mode === 'current' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            state.location = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+            if (state.activeTab === 'map') renderConquestMap();
+          },
+          () => {},
+          { timeout: 3500, maximumAge: 600000 }
+        );
+      }
+      renderConquestMap();
+    }
+
+    function getPresetViewBox_() {
+      const mode = conquestMap.viewMode || 'mainland';
+      if (mode === 'all') {
+        return { x: 0, y: 0, w: MAP_BASE_W, h: MAP_BASE_H };
+      }
+      if (mode === 'current') {
+        // 現在地（またはデフォルト茨城・関東付近）を中心にした日本列島表示
+        let cx = 315;
+        let cy = 160;
+        if (state.location && typeof state.location.lon === 'number' && typeof state.location.lat === 'number') {
+          const normX = (state.location.lon - 125) / (146 - 125);
+          const normY = (46 - state.location.lat) / (46 - 30);
+          cx = Math.max(150, Math.min(350, normX * 300 + 80));
+          cy = Math.max(70, Math.min(200, normY * 200 + 25));
+        }
+        const w = 220;
+        const h = 150;
+        return {
+          x: Math.max(0, Math.min(MAP_BASE_W - w, cx - w / 2)),
+          y: Math.max(0, Math.min(MAP_BASE_H - h, cy - h / 2)),
+          w,
+          h
+        };
+      }
+      // 'mainland': 沖縄（x:68, y:228）を除いた北海道〜九州が綺麗に入る範囲
+      return { x: 102, y: 12, w: 288, h: 222 };
+    }
+
     function getConquestViewBox_() {
-      const vbW = MAP_BASE_W / conquestMap.zoom;
-      const vbH = MAP_BASE_H / conquestMap.zoom;
-      const maxOffsetX = Math.max(0, (MAP_BASE_W - vbW) / 2);
-      const maxOffsetY = Math.max(0, (MAP_BASE_H - vbH) / 2);
+      const base = getPresetViewBox_();
+      const vbW = base.w / conquestMap.zoom;
+      const vbH = base.h / conquestMap.zoom;
+      const maxOffsetX = Math.max(0, (base.w - vbW) / 2);
+      const maxOffsetY = Math.max(0, (base.h - vbH) / 2);
       const clampedPanX = Math.max(-maxOffsetX, Math.min(maxOffsetX, conquestMap.panX));
       const clampedPanY = Math.max(-maxOffsetY, Math.min(maxOffsetY, conquestMap.panY));
       conquestMap.panX = clampedPanX;
       conquestMap.panY = clampedPanY;
-      const vbX = (MAP_BASE_W - vbW) / 2 - clampedPanX;
-      const vbY = (MAP_BASE_H - vbH) / 2 - clampedPanY;
+      const vbX = base.x + (base.w - vbW) / 2 - clampedPanX;
+      const vbY = base.y + (base.h - vbH) / 2 - clampedPanY;
       return { vbX, vbY, vbW, vbH };
     }
 
@@ -3202,6 +3290,7 @@
       const selMemo = (conquestMap.state.prefMemos && conquestMap.state.prefMemos[selPref.code]) || '';
       const cities = getCitiesForPref_(selPref.code, selPref.name);
       const { vbX, vbY, vbW, vbH } = getConquestViewBox_();
+      const mode = conquestMap.viewMode || 'mainland';
 
       const trophiesHtml = TROPHY_DEFS.map(t => {
         const unlocked = t.check({ visitedPrefs: conquestMap.state.visitedPrefs, visitedCities: conquestMap.state.visitedCities });
@@ -3229,6 +3318,11 @@
 
         <div class="box-card">
           <h2 class="section-heading">🗺️ 日本地図（ドラッグで移動・タップで選択）</h2>
+          <div class="map-mode-bar">
+            <button type="button" class="map-mode-btn ${mode === 'mainland' ? 'active' : ''}" onclick="setMapViewMode('mainland')">🗾 本州〜九州（沖縄外拡大）</button>
+            <button type="button" class="map-mode-btn ${mode === 'current' ? 'active' : ''}" onclick="setMapViewMode('current')">📍 現在地中心</button>
+            <button type="button" class="map-mode-btn ${mode === 'all' ? 'active' : ''}" onclick="setMapViewMode('all')">🌏 全国（沖縄含む）</button>
+          </div>
           <div class="map-canvas-wrap">
             <div class="map-zoom-controls">
               <button type="button" class="map-zoom-btn" onclick="adjustMapZoom(0.4)" title="拡大">＋</button>
