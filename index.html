@@ -3529,15 +3529,34 @@
     }
 
     function matchesAreaForSelection_(item, prefName, cityName) {
-      const hay = `${item.area || ''} ${item.title || ''} ${item.memo || ''}`.toLowerCase();
-      const pFull = String(prefName || '').toLowerCase();
-      const pShort = pFull.replace(/(都|府|県)$/, '');
-      const hasPref = hay.includes(pFull) || (pShort.length >= 2 && hay.includes(pShort));
+      const text = `${item.area || ''} ${item.title || ''} ${item.memo || ''}`;
+      const hay = text.toLowerCase();
+      if (!hay.trim()) return false;
+
+      const targetPref = FALLBACK_PREF_MAP.find(p => p.name === prefName);
+      const targetCode = targetPref ? targetPref.code : '';
+      const matchedCodes = findPrefCodesInText_(text);
+
+      const hasPref = targetCode ? matchedCodes.includes(targetCode) : false;
       if (!hasPref) return false;
+
       if (!cityName) return true;
+
       const cFull = String(cityName || '').toLowerCase();
       const cShort = cFull.replace(/(市|区|町|村)$/, '');
-      return hay.includes(cFull) || (cShort.length >= 2 && hay.includes(cShort));
+      if (hay.includes(cFull) || (cShort.length >= 2 && hay.includes(cShort))) {
+        return true;
+      }
+
+      // 市区町村名が直接書かれていなくても、エリア欄やタイトルにその市区町村のヒントがあれば拾う
+      return SPOT_OR_AREA_PREF_HINTS.some(hint => {
+        if (targetCode && hint.code !== targetCode) return false;
+        const hitCityHint = hint.keywords.some(kw => {
+          const kwLow = kw.toLowerCase();
+          return (kwLow.includes(cShort) || cShort.includes(kwLow)) && hay.includes(kwLow);
+        });
+        return hitCityHint;
+      });
     }
 
     function renderConquestMap() {
