@@ -1206,7 +1206,26 @@
 
   <button id="fabBtn" class="fab" onclick="openEventModal()">＋</button>
 
-  <nav class="bottom-nav">
+  <!-- タブ6: 電気代（オール電化向け履歴） -->
+  <section id="tab-electric" class="tab-view">
+    <div class="page-section">
+      <div class="box-card">
+        <h2 class="section-heading">⚡ 電気代・光熱費の記録</h2>
+        <div class="note-add-row" style="margin-bottom:8px;">
+          <input type="month" id="elecMonth" style="max-width:155px;" />
+          <input type="number" id="elecAmount" placeholder="電気代（円）" min="0" step="1" />
+        </div>
+        <div class="note-add-row" style="margin-bottom:8px;">
+          <input type="number" id="elecWater" placeholder="水道代（発生月のみ・任意）" min="0" step="1" />
+          <input type="text" id="elecMemo" placeholder="メモ（例：暖房フル稼働）" />
+        </div>
+        <button type="button" class="btn btn-primary" style="width:100%;" onclick="addElectricRecord()">記録を追加する</button>
+      </div>
+
+      <div id="electricHistoryList"></div>
+    </div>
+  </section>
+<nav class="bottom-nav">
     <button class="nav-btn active" data-tab="calendar" onclick="switchTab('calendar')">
       <span class="nav-icon">📅</span>
       <span>カレンダー</span>
@@ -1226,6 +1245,10 @@
     <button class="nav-btn" data-tab="notes" onclick="switchTab('notes')">
       <span class="nav-icon">💬</span>
       <span>連絡事項</span>
+    </button>
+    <button class="nav-btn" data-tab="electric" onclick="switchTab('electric')">
+      <span class="nav-icon">⚡</span>
+      <span>電気代</span>
     </button>
   </nav>
 
@@ -1506,6 +1529,7 @@
       if (tabName === 'wishlist') renderWishlist();
       if (tabName === 'notes') renderNotes();
       if (tabName === 'map') renderConquestMap();
+      if (tabName === 'electric') renderElectric();
     }
 
     function switchWishSubtab(subtab) {
@@ -2927,6 +2951,139 @@
       }
     }
 
+/* --- 電気代（オール電化向け） --- */
+    const ELECTRIC_STORAGE_KEY = 'couple_app_electric_v1';
+
+    function loadElectricRecords_() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(ELECTRIC_STORAGE_KEY) || '[]');
+        return Array.isArray(raw) ? raw : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveElectricRecords_(records) {
+      try {
+        localStorage.setItem(ELECTRIC_STORAGE_KEY, JSON.stringify(records));
+      } catch (e) {}
+    }
+
+    function initElectricDefaultMonth_() {
+      const el = document.getElementById('elecMonth');
+      if (el && !el.value) {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        el.value = `${y}-${m}`;
+      }
+    }
+
+    function addElectricRecord() {
+      initElectricDefaultMonth_();
+      const monthEl = document.getElementById('elecMonth');
+      const amountEl = document.getElementById('elecAmount');
+      const waterEl = document.getElementById('elecWater');
+      const memoEl = document.getElementById('elecMemo');
+
+      const month = (monthEl && monthEl.value) ? monthEl.value : '';
+      const amount = Number(amountEl && amountEl.value);
+      const water = waterEl && waterEl.value !== '' ? Number(waterEl.value) : 0;
+      const memo = memoEl ? memoEl.value.trim() : '';
+
+      if (!month) {
+        showToast('対象年月を選んでね');
+        return;
+      }
+      if (!Number.isFinite(amount) || amount <= 0) {
+        showToast('電気代を入力してね');
+        return;
+      }
+
+      const records = loadElectricRecords_();
+      const newRecord = {
+        id: 'elec_' + Date.now(),
+        month,
+        amount: Math.round(amount),
+        water: Number.isFinite(water) && water > 0 ? Math.round(water) : 0,
+        memo
+      };
+
+      // 同じ年月があれば上書き、なければ追加して年月降順（新しい月が上）に並べる
+      const filtered = records.filter(r => r.month !== month);
+      filtered.push(newRecord);
+      filtered.sort((a, b) => b.month.localeCompare(a.month));
+
+      saveElectricRecords_(filtered);
+      if (amountEl) amountEl.value = '';
+      if (waterEl) waterEl.value = '';
+      if (memoEl) memoEl.value = '';
+
+      renderElectric();
+      showToast(`${month} の電気代を記録したよ`);
+    }
+
+    function deleteElectricRecord(id) {
+      const records = loadElectricRecords_().filter(r => r.id !== id);
+      saveElectricRecords_(records);
+      renderElectric();
+      showToast('削除したよ');
+    }
+
+    function renderElectric() {
+      initElectricDefaultMonth_();
+      const container = document.getElementById('electricHistoryList');
+      if (!container) return;
+
+      const records = loadElectricRecords_().slice().sort((a, b) => b.month.localeCompare(a.month));
+      if (!records.length) {
+        container.innerHTML = `<div class="empty-msg">まだ電気代の履歴はないよ。上のフォームから記録してみよう！</div>`;
+        return;
+      }
+
+      container.innerHTML = records.map((rec, idx) => {
+        // 直前の履歴（配列の次要素＝ひとつ前の月）と比べて前月比を出す
+        const prev = records[idx + 1];
+        let diffHtml = '';
+        if (prev && typeof prev.amount === 'number') {
+          const diff = rec.amount - prev.amount;
+          if (diff > 0) {
+            diffHtml = `<span style="font-size:0.78rem; color:#dc2626; font-weight:700;">前月比 +${diff.toLocaleString()}円</span>`;
+          } else if (diff < 0) {
+            diffHtml = `<span style="font-size:0.78rem; color:#059669; font-weight:700;">前月比 ${diff.toLocaleString()}円</span>`;
+          } else {
+            diffHtml = `<span style="font-size:0.78rem; color:var(--muted);">前月と同額</span>`;
+          }
+        }
+
+        const waterHtml = rec.water > 0
+          ? `<div style="font-size:0.8rem; color:var(--muted); margin-top:2px;">💧 水道代：${rec.water.toLocaleString()}円（合計 ${(rec.amount + rec.water).toLocaleString()}円）</div>`
+          : '';
+        const memoHtml = rec.memo
+          ? `<div style="font-size:0.82rem; color:#334155; margin-top:4px;">📝 ${escapeHtml(rec.memo)}</div>`
+          : '';
+
+        return `
+          <div class="box-card" style="margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div>
+                <div style="font-size:0.82rem; font-weight:700; color:var(--muted);">${escapeHtml(rec.month)}</div>
+                <div style="display:flex; align-items:baseline; gap:8px; margin-top:2px;">
+                  <span style="font-size:1.35rem; font-weight:800; color:#0f172a;">${rec.amount.toLocaleString()}円</span>
+                  ${diffHtml}
+                </div>
+                ${waterHtml}
+                ${memoHtml}
+              </div>
+              <button type="button" class="btn-del-small" onclick="deleteElectricRecord('${rec.id}')" title="削除">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+
+    
   /* --- 制覇マップ（都道府県→市区町村地図切替＋地図下部に行きたい／行った場所詳細＋自動反映） --- */
     const CONQUEST_STORAGE_KEY = 'couple_conquest_state_v1';
     const MAP_MODE_STORAGE_KEY = 'couple_conquest_view_mode_v1';
