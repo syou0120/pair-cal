@@ -1179,7 +1179,7 @@
     </div>
   </section>
 
-  <!-- タブ5: 連絡事項 -->
+<!-- タブ5: 連絡事項 -->
   <section id="tab-notes" class="tab-view">
     <div class="page-section">
       <div class="box-card">
@@ -1194,6 +1194,12 @@
         </div>
         <button class="btn btn-primary" style="width:100%;" onclick="addNote()">追加する</button>
       </div>
+
+      <div class="note-subtabs" style="display:flex; gap:8px; margin-bottom:10px;">
+        <button id="noteSubtabActive" class="btn btn-primary" style="flex:1;" onclick="switchNoteTab('active')">未完了 (<span id="noteCountActive">0</span>)</button>
+        <button id="noteSubtabDone" class="btn btn-secondary" style="flex:1;" onclick="switchNoteTab('done')">完了リスト (<span id="noteCountDone">0</span>)</button>
+      </div>
+
       <div id="notesList"></div>
     </div>
   </section>
@@ -2798,25 +2804,55 @@
       if (item) openVisitedModal(item, mode);
     }
 
-    /* --- 連絡事項 --- */
+/* --- 連絡事項 --- */
+    let currentNoteTab = 'active'; // 'active' | 'done'
+
+    function switchNoteTab(tab) {
+      currentNoteTab = tab === 'done' ? 'done' : 'active';
+      const btnActive = document.getElementById('noteSubtabActive');
+      const btnDone = document.getElementById('noteSubtabDone');
+      if (btnActive && btnDone) {
+        btnActive.className = currentNoteTab === 'active' ? 'btn btn-primary' : 'btn btn-secondary';
+        btnDone.className = currentNoteTab === 'done' ? 'btn btn-primary' : 'btn btn-secondary';
+      }
+      renderNotes();
+    }
+
     function renderNotes() {
       const el = document.getElementById('notesList');
-      const items = state.lists || [];
-      if (items.length === 0) {
-        el.innerHTML = `<div class="empty-msg">連絡事項はまだありません</div>`;
+      const allItems = state.lists || [];
+      const activeItems = allItems.filter(x => !x.checked);
+      const doneItems = allItems.filter(x => !!x.checked);
+
+      const countActiveEl = document.getElementById('noteCountActive');
+      const countDoneEl = document.getElementById('noteCountDone');
+      if (countActiveEl) countActiveEl.textContent = String(activeItems.length);
+      if (countDoneEl) countDoneEl.textContent = String(doneItems.length);
+
+      const list = currentNoteTab === 'done' ? doneItems : activeItems;
+
+      if (list.length === 0) {
+        el.innerHTML = `<div class="empty-msg">${currentNoteTab === 'done' ? '完了リストはまだありません' : '未完了の連絡事項はありません'}</div>`;
         return;
       }
+
       el.innerHTML = '';
-      items.forEach(item => {
+      list.forEach(item => {
         const row = document.createElement('div');
         row.className = 'note-item';
+        const actionBtnHtml = currentNoteTab === 'done'
+          ? `<button class="btn btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="setNoteDone('${item.id}', false)">元に戻す</button>`
+          : `<button class="btn btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="setNoteDone('${item.id}', true)">完了へ</button>`;
+
         row.innerHTML = `
           <div class="note-left">
-            <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleNote('${item.id}', this.checked)" />
             <span class="cat-tag">${escapeHtml(item.category || '連絡')}</span>
-            <span class="note-text ${item.checked ? 'done' : ''}">${escapeHtml(item.text)}</span>
+            <span class="note-text">${escapeHtml(item.text)}</span>
           </div>
-          <button class="btn-del-small" onclick="deleteNote('${item.id}')" title="削除">✕</button>
+          <div style="display:flex; align-items:center; gap:6px;">
+            ${actionBtnHtml}
+            <button class="btn-del-small" onclick="deleteNote('${item.id}')" title="削除">✕</button>
+          </div>
         `;
         el.appendChild(row);
       });
@@ -2838,7 +2874,12 @@
 
       input.value = '';
       state.lists.unshift(newItem);
-      renderNotes();
+      if (currentNoteTab !== 'active') {
+        currentNoteTab = 'active';
+        switchNoteTab('active');
+      } else {
+        renderNotes();
+      }
       showToast('連絡事項を追加しました');
 
       try {
@@ -2852,11 +2893,12 @@
       }
     }
 
-    async function toggleNote(id, checked) {
+    async function setNoteDone(id, checked) {
       const target = state.lists.find(x => x.id === id);
       if (!target) return;
-      target.checked = checked;
+      target.checked = !!checked;
       renderNotes();
+      showToast(checked ? '完了リストに移動しました' : '未完了に戻しました');
 
       try {
         await fetch(GAS_URL, {
