@@ -23,6 +23,27 @@
       --holiday: #ef4444;
       --sat: #3b82f6;
       --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+    .bottom-nav {
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      gap: 2px;
+    }
+
+    .bottom-nav::-webkit-scrollbar {
+      display: none;
+    }
+
+    .bottom-nav .nav-btn {
+      flex: 0 0 auto;
+      min-width: 70px;
+      padding: 6px 8px;
+    }
+      
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -1530,6 +1551,12 @@
       if (tabName === 'notes') renderNotes();
       if (tabName === 'map') renderConquestMap();
       if (tabName === 'electric') renderElectric();
+
+    const activeBtn = document.querySelector(`.bottom-nav .nav-btn[data-tab="${tabName}"]`);
+    if (activeBtn && activeBtn.scrollIntoView) {
+      activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+      
     }
 
     function switchWishSubtab(subtab) {
