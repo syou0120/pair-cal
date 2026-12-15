@@ -1696,6 +1696,11 @@
             state.location = data.location;
             fetchWeather(data.location.lat, data.location.lon);
           }
+
+          if (data && Array.isArray(data.electric)) {
+          applyRemoteElectricState(data.electric);
+          }
+          
           if (state.activeTab === 'map') renderConquestMap();
           if (notify) showToast('最新データを読み込みました');
           return true;
